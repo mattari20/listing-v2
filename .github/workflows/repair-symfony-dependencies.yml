@@ -1,12 +1,12 @@
 name: Repair Symfony dependency advisories
 
 on:
+  push:
+    branches:
+      - sync/onedrive-restoration-2026-12-01
+    paths:
+      - .github/workflows/repair-symfony-dependencies.yml
   workflow_dispatch:
-    inputs:
-      target_branch:
-        description: Branch to update
-        required: true
-        default: sync/onedrive-restoration-2026-12-01
 
 permissions:
   contents: write
@@ -15,36 +15,32 @@ jobs:
   repair:
     runs-on: ubuntu-latest
     steps:
-      - name: Restrict target branch
-        run: |
-          if [ "${{ inputs.target_branch }}" != "sync/onedrive-restoration-2026-12-01" ]; then
-            echo "Refusing to update an unexpected branch."
-            exit 1
-          fi
-      - uses: actions/checkout@v4
+      - name: Checkout restoration branch
+        uses: actions/checkout@v4
         with:
-          ref: ${{ inputs.target_branch }}
-      - uses: shivammathur/setup-php@v2
+          ref: sync/onedrive-restoration-2026-12-01
+      - name: Set up PHP and Composer
+        uses: shivammathur/setup-php@v2
         with:
           php-version: '8.3'
           tools: composer:v2
           coverage: none
-      - name: Resolve affected Symfony packages
-        run: composer update symfony/http-kernel symfony/mailer symfony/routing --with-dependencies --no-interaction
-      - name: Validate Composer configuration
+      - name: Resolve patched dependencies
+        run: composer update symfony/http-kernel symfony/mailer symfony/routing --with-all-dependencies --no-interaction
+      - name: Validate Composer
         run: composer validate --strict
       - name: Security audit
         run: composer audit --locked
       - name: Run application tests
         run: composer test
-      - name: Commit lockfile if changed
+      - name: Commit lockfile changes
         run: |
           if git diff --quiet -- composer.lock; then
-            echo "No composer.lock changes."
+            echo "No composer.lock changes generated."
             exit 0
           fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add composer.lock
           git commit -m "Fix Symfony security advisories"
-          git push origin HEAD:${{ inputs.target_branch }}
+          git push origin HEAD:sync/onedrive-restoration-2026-12-01
