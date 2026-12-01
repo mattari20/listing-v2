@@ -8,7 +8,7 @@ All milestones are planned outcomes. Step-level scope and acceptance criteria ar
 | M1 | Student requirements, provider discovery, data rights and open-source research | **Accepted and Closed — M1-S01 through M1-S10 accepted; 100%; primary research deferred** |
 | M2 | Architecture, domain model, technology evaluation, security and data design | **Accepted and Closed — 100%** |
 | M3 | Mobilization, bounded V2 implementation, verification and controlled release governance | **CLOSED / ACCEPTED 2026-12-01** against the Owner-approved bounded repository/synthetic/documentation target. The Owner accepts available evidence with dynamic PHP test/runtime limitations explicitly documented in M3 final acceptance reconciliation. Real-data validation, hosted/human/production activity and M3-11 remain deferred/conditional; no such authority is implied |
-| M4 | Institution, campus and programme management | Planned |
+| M4 | Re-baselined residual student decision-support capability (proposed) | Planning preflight started — admissions facts/data-contract scope; no implementation authorization |
 | M5 | Nearby discovery, search, filters and maps | Planned |
 | M6 | Institution profiles and verified information presentation | Planned |
 | M7 | Admissions, eligibility, fees and scholarships | Planned |
@@ -172,3 +172,8 @@ The F01–F06 final acceptance exercise is complete. M3-12 A01–A09 is closed f
 ## Final M3 bounded acceptance - Product Owner decision - 2026-12-01
 
 The Product Owner accepted bounded M3 against repository implementation, synthetic/local verification, documentation and Owner acceptance, with the current runtime verification limitations recorded in M3_FINAL_ACCEPTANCE_RECONCILIATION_2026-11-21.md. M3 is CLOSED / ACCEPTED for this bounded target. This does not state that unexecuted PHP tests passed. Runtime workflow verification and real-data/source validation are deferred to future milestones. No production, hosted, human-participant, live-source or M3-11 activity is authorized by this milestone closure.
+
+
+## M4 re-baseline preflight — 2026-12-01
+
+See [M4 Re-baseline and First Product Slice](M4_REBASELINE_AND_FIRST_SLICE_PLAN_2026-12-01.md). Historical institution/campus/programme management scope substantially overlaps M3/ADM delivery; proposed first slice is requirements/data-contract planning for admissions facts, eligibility, fees and scholarship states. No implementation is authorized by the planning record.
