@@ -1,5 +1,7 @@
 # M3-11-08 — Change and Go/No-Go Decision Pack
 
+> **Current governance amendment (2026-11-28):** The Product Owner is the sole review and acceptance authority. Any wording below requiring independent review or prohibiting Product Owner acceptance without it is historical and superseded as an acceptance condition. Substantive change, technical, risk, evidence, human-role and authorization gates remain applicable; no release or go/no-go is inferred.
+
 **Date:** 2026-11-17  
 **Repository:** `mattari20/listing-v2`  
 **Disposition:** DECISION-PACK PREPARATION ONLY; NO CHANGE DECISION; NO GO/NO-GO ISSUED.
@@ -15,8 +17,8 @@ The owner-selected Option A / Option 1 scope remains limited to the already impl
 | Decision input | Current evidence-backed state |
 |---|---|
 | M3-10 pilot readiness | NOT ACCEPTED; no pilot go/no-go |
-| M3-11-02 legal/privacy/safeguarding | BLOCKED; qualified written reviews not evidenced |
-| M3-11-03 independent security/accessibility | BLOCKED; independent candidate-specific assessments not evidenced |
+| M3-11-02 legal/privacy/safeguarding | Owner review/disposition remains required for applicable evidence and unresolved facts |
+| M3-11-03 security/accessibility | Hosted controls and manual accessibility evidence remain unverified/unperformed for Product Owner review |
 | M3-11-04 human operations/support | BLOCKED; required human role acceptances not evidenced |
 | M3-11-05 private V2 environment/isolation | BLOCKED; target unprovisioned, 0/18 isolation items verified |
 | M3-11-06 backup/restore/rollback | BLOCKED; no rehearsal; RPO/RTO not set or measured |
@@ -33,10 +35,10 @@ Before a future decision meeting, assemble and freeze a dossier containing:
 
 1. Dated Product Owner scope and authority statement, including explicit exclusions and any approved changes.
 2. M3-10 pilot/readiness disposition and applicable no-participant/no-real-data decision.
-3. Qualified legal, privacy and safeguarding assessments with conditions and owner dispositions.
-4. Independent security and accessibility reports against the exact pinned candidate, remediation evidence and residual-risk acceptance.
+3. Available legal, privacy and safeguarding evidence, unresolved facts, limitations and Product Owner dispositions.
+4. Applicable security and accessibility verification evidence against the exact pinned candidate, findings, remediation evidence, limitations and Product Owner dispositions; do not claim tests or conformance not performed.
 5. Named human role holders' written acceptance, competence/coverage, escalation and separation-of-duties evidence.
-6. V2-only environment identity, exact authorization, ingress/egress, account/resource boundaries and independently verified no-V1/shared-resource impact.
+6. V2-only environment identity, exact authorization, ingress/egress, account/resource boundaries and evidence verifying no-V1/shared-resource impact for Product Owner review.
 7. Approved backup/restore/rollback evidence, recovery owner/verifier, and Product Owner-approved measured RPO/RTO.
 8. M3-11-07 candidate identity, source SHA, artifact digest, lockfile hashes, build provenance and exact-candidate verification.
 9. Change description, reason, scope, impact assessment, dependencies, implementation plan, test plan and maintenance window.
@@ -44,21 +46,18 @@ Before a future decision meeting, assemble and freeze a dossier containing:
 11. Monitoring, alerting, incident escalation, stop conditions and post-change verification plan.
 12. Explicit list of open findings, accepted residual risks, rejected risks and evidence limitations.
 
-Every item must identify its source, date, accountable reviewer, exact candidate/environment where applicable, and acceptance status. Historical CI or documentation cannot substitute for candidate-specific or independent evidence.
+Every item must identify its source, date, accountable owner, exact candidate/environment where applicable, and Product Owner disposition. Historical CI or documentation cannot substitute for candidate-specific evidence or tests required by the applicable scope.
 
 ## 4. Decision roles and authority
 
 | Role | Required decision responsibility | Current state |
 |---|---|---|
 | Product Owner | Scope, risk appetite, final decision and any separate execution authorization | Decision not issued |
-| Qualified legal/privacy/safeguarding reviewers | Written assessments and constraints within competence | Not evidenced |
-| Independent security reviewer | Candidate/environment findings and retest | Not evidenced |
-| Qualified accessibility reviewer | Candidate-specific human evaluation | Not evidenced |
 | Operations/release owner | Operational readiness, staffing and change execution plan | Not accepted |
-| Recovery owner and independent verifier | Recovery proof and rollback feasibility | Not accepted |
+| Recovery owner | Recovery proof and rollback feasibility; Product Owner reviews and determines acceptance | Not accepted |
 | Change operator | Execute only exact approved change, if later separately authorized | Not assigned |
 
-No role may be inferred from repository authorship, AI assistance or a prior authorization. The Product Owner cannot self-certify independent reviews; the decision record must preserve required independence.
+No role may be inferred from repository authorship, AI assistance or a prior authorization. The Product Owner records their own review and disposition; that record is not represented as an independent report or professional certification.
 
 ## 5. Decision rules
 
@@ -101,8 +100,8 @@ This addendum supersedes stale shorthand in §2 where current repository evidenc
 | Decision input | Current evidence-backed state as of 2026-11-20 |
 |---|---|
 | M3-10 pilot/readiness | NOT ACCEPTED; no pilot authorization or participant activity. |
-| M3-11-02 legal/privacy/safeguarding | Product Owner internal review and DP-01–DP-06 repository reconciliations recorded; qualified independent legal/privacy/safeguarding assessment and target-specific evidence remain BLOCKED. |
-| M3-11-03 security/accessibility | Product Owner-led repository-only review closed for current development; SEC-06 local/CI implementation evidence merged. Independent security assessment, manual accessibility evaluation and candidate-specific WCAG assessment remain BLOCKED. |
+| M3-11-02 legal/privacy/safeguarding | Product Owner internal review and DP-01–DP-06 repository reconciliations recorded; unresolved substantive questions and target-specific evidence remain for Product Owner disposition. |
+| M3-11-03 security/accessibility | Product Owner-led repository-only review closed for current development; SEC-06 local/CI implementation evidence merged. Hosted security evidence, manual accessibility evaluation and candidate-specific WCAG evidence remain open/unperformed. |
 | M3-11-04 human operations/support | Repository preparation delivered; role register remains 0/9 written acceptances with no evidenced coverage/deputies. |
 | M3-11-05 environment/isolation | Historical resource/runtime evidence is partial; PHP 8.5.12 and bounded synthetic/in-memory CLI boot were recorded. Full isolation remains unaccepted; 0/18 items fully verified. |
 | M3-11-06 backup/recovery | Weekly automated backup cadence accepted for current development only; no additional spend. RPO/RTO, V2-only backup/restore/rollback, retention and integrity remain unverified; no rehearsal. |
@@ -119,7 +118,7 @@ The DP-06 reconciliation records source configuration defaults and lifecycle unk
 
 ### 9.2 Decision result remains NOT DECIDED
 
-The Product Owner's existing scope, jurisdiction, provider-risk, data-minimization, safeguarding, weekly-backup, no-extra-spend and repository-visibility decisions remain in force and are not reopened. They do not constitute candidate acceptance, waive independent review, or authorize an environment, backup operation, change window or execution.
+The Product Owner's existing scope, jurisdiction, provider-risk, data-minimization, safeguarding, weekly-backup, no-extra-spend and repository-visibility decisions remain in force and are not reopened. They do not constitute candidate acceptance, waive substantive evidence or testing requirements, or authorize an environment, backup operation, change window or execution.
 
-A future GO is not available while the mandatory gates above remain blocked. This is not a new NO-GO decision; it is the current evidence state. No conditional GO or waiver is created.
+A future GO is not available while applicable substantive evidence gates above remain open. This is not a new NO-GO decision; it is the current evidence state. No conditional GO or waiver is created. Independent reviewer conclusions are not a gate.
 

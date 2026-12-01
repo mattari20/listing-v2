@@ -10,7 +10,12 @@ use App\Services\Directory\EditorialReviewService;
 use App\Services\Directory\FieldAwareClaimProposalService;
 use App\Services\Directory\UniversityRepresentativeWorkflowService;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\App;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
+use JsonException;
 
 final class UniversityRepresentativeWorkflowController extends Controller
 {
@@ -21,8 +26,9 @@ final class UniversityRepresentativeWorkflowController extends Controller
         private readonly EditorialReviewService $editorial,
     ) {}
 
-    public function store(Request $request, string $institution): JsonResponse
+    public function store(Request $request, string $institution): JsonResponse|RedirectResponse
     {
+        $locale = $request->expectsJson() ? null : $this->applyLocale($request);
         $this->assertUniversityInstitution($institution);
         $actor = $this->authorizedActor(
             $request,
@@ -30,6 +36,7 @@ final class UniversityRepresentativeWorkflowController extends Controller
             'institution.claim.submit',
             ['propose_field_value', 'submit_directory_proposal'],
         );
+        $this->normalizeProposalFormInput($request);
 
         $validated = $request->validate([
             'field_key' => ['required', 'string', 'max:120'],
@@ -57,6 +64,12 @@ final class UniversityRepresentativeWorkflowController extends Controller
             $validated['valid_to'] ?? null,
         );
 
+        if ($locale !== null) {
+            return redirect()
+                ->route('institutions.information', ['institution' => $institution, 'lang' => $locale])
+                ->with('status', __('workspace.proposal_submitted'));
+        }
+
         return response()->json([
             'status' => 'submitted_for_editorial_review',
             'claim_id' => $result['claim_id'],
@@ -65,8 +78,9 @@ final class UniversityRepresentativeWorkflowController extends Controller
         ], 201);
     }
 
-    public function correct(Request $request, string $institution, string $claimVersion): JsonResponse
+    public function correct(Request $request, string $institution, string $claimVersion): JsonResponse|RedirectResponse
     {
+        $locale = $request->expectsJson() ? null : $this->applyLocale($request);
         $this->assertUniversityInstitution($institution);
         $actor = $this->authorizedActor(
             $request,
@@ -76,6 +90,7 @@ final class UniversityRepresentativeWorkflowController extends Controller
         );
 
         abort_unless($this->workflow->claimVersionBelongsToInstitution($claimVersion, $institution), 404);
+        $this->normalizeValueAndEvidenceInput($request);
 
         $validated = $request->validate([
             'value' => ['required'],
@@ -104,6 +119,12 @@ final class UniversityRepresentativeWorkflowController extends Controller
         );
         abort_if($result === null, 409);
 
+        if ($locale !== null) {
+            return redirect()
+                ->route('institutions.information', ['institution' => $institution, 'lang' => $locale])
+                ->with('status', __('workspace.correction_submitted'));
+        }
+
         return response()->json([
             'status' => 'corrected_successor_submitted_for_editorial_review',
             'claim_id' => $result['claim_id'],
@@ -112,8 +133,9 @@ final class UniversityRepresentativeWorkflowController extends Controller
         ]);
     }
 
-    public function startReview(Request $request, string $institution, string $case): JsonResponse
+    public function startReview(Request $request, string $institution, string $case): JsonResponse|RedirectResponse
     {
+        $locale = $request->expectsJson() ? null : $this->applyLocale($request);
         $this->assertUniversityInstitution($institution);
         $actor = $this->authorizedActor(
             $request,
@@ -133,11 +155,18 @@ final class UniversityRepresentativeWorkflowController extends Controller
             $this->scopedIdempotencyKey('review-start', $request->user(), $validated['idempotency_key']),
         );
 
+        if ($locale !== null) {
+            return redirect()
+                ->route('institutions.editorial-cases.show', ['institution' => $institution, 'case' => $case, 'lang' => $locale])
+                ->with('status', __('workspace.review_started'));
+        }
+
         return response()->json(['status' => 'in_review']);
     }
 
-    public function completeReview(Request $request, string $institution, string $case): JsonResponse
+    public function completeReview(Request $request, string $institution, string $case): JsonResponse|RedirectResponse
     {
+        $locale = $request->expectsJson() ? null : $this->applyLocale($request);
         $this->assertUniversityInstitution($institution);
         $actor = $this->authorizedActor(
             $request,
@@ -163,7 +192,179 @@ final class UniversityRepresentativeWorkflowController extends Controller
             $this->scopedIdempotencyKey('review-complete', $request->user(), $validated['idempotency_key']),
         );
 
+        if ($locale !== null) {
+            return redirect()
+                ->route('institutions.editorial-cases.show', ['institution' => $institution, 'case' => $case, 'lang' => $locale])
+                ->with('status', __('workspace.review_completed'));
+        }
+
         return response()->json(['status' => $validated['outcome']]);
+    }
+
+    public function disposeCompetingCase(Request $request, string $institution, string $case): JsonResponse|RedirectResponse
+    {
+        $locale = $request->expectsJson() ? null : $this->applyLocale($request);
+        $this->assertUniversityInstitution($institution);
+        $actor = $this->authorizedActor($request, $institution, 'claim.review', ['review_directory_proposal']);
+        $this->assertEditorialCaseBelongsToInstitution($case, $institution);
+        $validated = $request->validate([
+            'action' => ['required', 'in:accept_candidate,reject_all'],
+            'candidate_id' => ['nullable', 'uuid'],
+            'reason_code' => ['required', 'string', 'max:80'],
+            'rationale' => ['required', 'string', 'min:10', 'max:1000'],
+            'idempotency_key' => ['required', 'string', 'max:100'],
+        ]);
+
+        $status = $this->editorial->disposeCompetingCase(
+            $actor,
+            $case,
+            $validated['action'],
+            $validated['candidate_id'] ?? null,
+            $validated['reason_code'],
+            $validated['rationale'],
+            $this->scopedIdempotencyKey('competing-disposition', $request->user(), $validated['idempotency_key']),
+        );
+
+        if ($locale !== null) {
+            return redirect()
+                ->route('institutions.editorial-cases.show', ['institution' => $institution, 'case' => $case, 'lang' => $locale])
+                ->with('status', __('workspace.competing_disposition_recorded'));
+        }
+
+        return response()->json(['status' => $status]);
+    }
+
+    public function submitAcceptedCandidateProposal(Request $request, string $institution, string $case): JsonResponse|RedirectResponse
+    {
+        $locale = $request->expectsJson() ? null : $this->applyLocale($request);
+        $this->assertUniversityInstitution($institution);
+        $actor = $this->authorizedActor(
+            $request,
+            $institution,
+            'institution.claim.submit',
+            ['propose_field_value', 'submit_directory_proposal'],
+        );
+        $this->assertEditorialCaseBelongsToInstitution($case, $institution);
+        $validated = $request->validate([
+            'candidate_id' => ['required', 'uuid'],
+            'idempotency_key' => ['required', 'string', 'max:100'],
+        ]);
+        $idempotencyKey = $this->scopedIdempotencyKey('accepted-candidate-proposal', $request->user(), $validated['idempotency_key']);
+
+        $result = DB::transaction(function () use ($actor, $case, $institution, $validated, $idempotencyKey): array {
+            $candidate = $this->editorial->acceptedCandidateForProposal($case, $validated['candidate_id'], true);
+            abort_unless($candidate['entity_id'] === $institution, 404);
+
+            if ($candidate['proposal_claim_version_id'] !== null) {
+                return [
+                    'existing' => true,
+                    'claim_version_id' => $candidate['proposal_claim_version_id'],
+                    'editorial_review_case_id' => $candidate['proposal_editorial_case_id'],
+                    'status' => DB::table('editorial_review_cases')->where('id', $candidate['proposal_editorial_case_id'])->value('status') ?: 'submitted',
+                ];
+            }
+
+            $proposal = $this->proposals->propose(
+                $actor,
+                $candidate['entity_id'],
+                $candidate['field_key'],
+                $candidate['definition_version'],
+                $candidate['candidate_value'],
+                $candidate['evidence_reference_ids'],
+                $this->syntheticSourceContext(),
+                'institution',
+                $idempotencyKey,
+                [],
+                candidateProvenance: $candidate['provenance'],
+            );
+            $this->editorial->recordAcceptedCandidateProposal($actor, $case, $candidate['candidate_id'], $proposal, $idempotencyKey);
+
+            return [
+                'existing' => false,
+                'claim_version_id' => $proposal['claim_version_id'],
+                'editorial_review_case_id' => $proposal['editorial_review_case_id'],
+                'status' => 'submitted',
+            ];
+        });
+
+        if ($locale !== null) {
+            return redirect()
+                ->route('institutions.editorial-cases.show', ['institution' => $institution, 'case' => $case, 'lang' => $locale])
+                ->with('status', $result['existing'] ? __('workspace.accepted_candidate_proposal_exists') : __('workspace.accepted_candidate_proposal_submitted'));
+        }
+
+        return response()->json([
+            'status' => $result['existing'] ? 'existing_proposal' : 'submitted_for_editorial_review',
+            'proposal_status' => $result['status'],
+            'claim_version_id' => $result['claim_version_id'],
+            'editorial_review_case_id' => $result['editorial_review_case_id'],
+            'publication' => 'not_published',
+        ], $result['existing'] ? 200 : 201);
+    }
+
+    private function normalizeProposalFormInput(Request $request): void
+    {
+        if ($request->expectsJson()) {
+            return;
+        }
+
+        $selection = $request->input('registry_selection');
+        if (is_string($selection)) {
+            $decoded = json_decode($selection, true);
+            if (is_array($decoded) && isset($decoded['field_key'], $decoded['definition_version'])) {
+                $request->merge([
+                    'field_key' => $decoded['field_key'],
+                    'definition_version' => $decoded['definition_version'],
+                ]);
+            }
+        }
+
+        $this->normalizeValueAndEvidenceInput($request);
+    }
+
+    private function normalizeValueAndEvidenceInput(Request $request): void
+    {
+        if ($request->expectsJson()) {
+            return;
+        }
+
+        if ($request->exists('value_json')) {
+            $rawValue = $request->input('value_json');
+            if (! is_string($rawValue)) {
+                throw ValidationException::withMessages(['value_json' => __('workspace.invalid_json')]);
+            }
+
+            try {
+                $request->merge(['value' => json_decode($rawValue, true, 512, JSON_THROW_ON_ERROR)]);
+            } catch (JsonException) {
+                throw ValidationException::withMessages(['value_json' => __('workspace.invalid_json')]);
+            }
+        }
+
+        $evidenceText = $request->input('evidence_reference_ids_text');
+        if (is_string($evidenceText)) {
+            $ids = preg_split('/[,\r\n]+/', $evidenceText, -1, PREG_SPLIT_NO_EMPTY) ?: [];
+            $selectedIds = $request->input('evidence_reference_ids', []);
+            $selectedIds = is_array($selectedIds) ? $selectedIds : [];
+            $request->merge([
+                'evidence_reference_ids' => array_values(array_unique(array_filter(
+                    [...$selectedIds, ...array_map('trim', $ids)],
+                    static fn ($id): bool => is_string($id) && $id !== '',
+                ))),
+            ]);
+        }
+    }
+
+    private function applyLocale(Request $request): string
+    {
+        $requestedLocale = $request->query('lang', $request->session()->get('directory_locale', 'en'));
+        $locale = is_string($requestedLocale) && in_array($requestedLocale, ['en', 'ur'], true)
+            ? $requestedLocale
+            : 'en';
+        $request->session()->put('directory_locale', $locale);
+        App::setLocale($locale);
+
+        return $locale;
     }
 
     private function authorizedActor(Request $request, string $institution, string $action, array $capabilities): array

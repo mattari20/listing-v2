@@ -282,17 +282,17 @@ class ProgrammeOfferFactWorkflowTest extends TestCase
         $this->assertSame('12.50', $facts[0]['facts'][0]['value']['amount']);
     }
 
-    public function test_withdrawal_suppresses_an_existing_public_offer_fact(): void
+    public function test_withdrawal_suppresses_an_existing_public_fee_fact(): void
     {
         [$programme, $offer] = $this->offer('synthetic-cycle-2027');
         $evidence = $this->evidence('synthetic-evidence-author');
         $service = app(ProgrammeOfferFactWorkflowService::class);
         $version = $service->submit(
             $this->actor('synthetic-submitter', ['submit_offer_fact']), $offer,
-            'eligibility_rule', 'eligibility', 'known',
-            ['text' => 'Synthetic eligibility statement'], [$evidence],
+            'application_fee', 'fee', 'known',
+            ['component' => 'Application fee', 'amount' => '25.00', 'currency' => 'PKR'], [$evidence],
             now()->subHour()->toDateTimeString(), null, null,
-            'synthetic.eligibility.v1', 30, 'synthetic-withdrawal-submit'
+            'synthetic.fee.v1', 30, 'synthetic-withdrawal-submit'
         );
         $case = $service->openAdjudicationCase($this->actor('synthetic-case-opener', ['open_adjudication']), $version, 'synthetic-withdrawal-case');
         $decision = $service->decideAdjudication($this->actor('synthetic-adjudicator', ['adjudicate_claim']), $case, 'accepted', 'synthetic_acceptance', 'Synthetic fact accepted.', 'synthetic-policy-v1');
@@ -355,6 +355,58 @@ class ProgrammeOfferFactWorkflowTest extends TestCase
         $this->assertCount(1, app(PublicProgrammeOfferFactsQueryService::class)->forProgramme($programme));
         DB::table('source_authorizations')->where('id', DB::table('evidence_references')->where('id', $evidence)->value('source_authorization_id'))
             ->update(['status' => 'revoked', 'revoked_at' => now(), 'updated_at' => now()]);
+        $this->assertSame([], app(PublicProgrammeOfferFactsQueryService::class)->forProgramme($programme));
+    }
+
+    public function test_public_offer_facts_require_the_existing_synthetic_territory_authorization(): void
+    {
+        [$programme, $offer] = $this->offer('synthetic-cycle-2027');
+        $evidence = $this->evidence('synthetic-territory-evidence-author');
+        $service = app(ProgrammeOfferFactWorkflowService::class);
+        $version = $service->submit(
+            $this->actor('synthetic-territory-submitter', ['submit_offer_fact']),
+            $offer,
+            'scholarship_availability',
+            'scholarship',
+            'unknown',
+            null,
+            [$evidence],
+            now()->subHour()->toDateTimeString(),
+            null,
+            null,
+            null,
+            null,
+            'synthetic-territory-submit'
+        );
+        $case = $service->openAdjudicationCase(
+            $this->actor('synthetic-territory-opener', ['open_adjudication']),
+            $version,
+            'synthetic-territory-case'
+        );
+        $decision = $service->decideAdjudication(
+            $this->actor('synthetic-territory-adjudicator', ['adjudicate_claim']),
+            $case,
+            'accepted',
+            'synthetic_acceptance',
+            'Synthetic offer fact accepted.',
+            'synthetic-policy-v1'
+        );
+        $service->authorizePublication(
+            $this->actor('synthetic-territory-publisher', ['authorize_publication']),
+            $version,
+            $decision,
+            'directory',
+            'anonymous',
+            'synthetic-publication-v1',
+            'synthetic-territory-publication'
+        );
+
+        $this->assertCount(1, app(PublicProgrammeOfferFactsQueryService::class)->forProgramme($programme));
+        $authorizationId = DB::table('evidence_references')->where('id', $evidence)->value('source_authorization_id');
+        DB::table('source_authorizations')->where('id', $authorizationId)->update([
+            'territories' => json_encode(['national']),
+            'updated_at' => now(),
+        ]);
         $this->assertSame([], app(PublicProgrammeOfferFactsQueryService::class)->forProgramme($programme));
     }
 

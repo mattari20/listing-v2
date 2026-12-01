@@ -12,6 +12,7 @@ use App\Services\Directory\UniversityRepresentativeWorkflowService;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\App;
+use Illuminate\Support\Str;
 
 final class EditorialCaseWorkspaceController extends Controller
 {
@@ -42,6 +43,7 @@ final class EditorialCaseWorkspaceController extends Controller
         $actorId = 'user:'.$user->getKey();
         $details = $workspace->editorialCaseDetails($case, $actorId);
         abort_unless($details !== null, 404);
+        $canSubmitAcceptedCandidate = $authorization->allows($user, 'institution.claim.submit', 'institution', $institution);
 
         $requestedLocale = $request->query('lang', $request->session()->get('directory_locale', 'en'));
         $locale = is_string($requestedLocale) && in_array($requestedLocale, ['en', 'ur'], true) ? $requestedLocale : 'en';
@@ -53,6 +55,10 @@ final class EditorialCaseWorkspaceController extends Controller
             'direction' => $locale === 'ur' ? 'rtl' : 'ltr',
             'institution' => $institution,
             'case' => $details,
+            'startIdempotencyKey' => (string) Str::uuid(),
+            'completeIdempotencyKey' => (string) Str::uuid(),
+            'proposalIdempotencyKey' => (string) Str::uuid(),
+            'canSubmitAcceptedCandidate' => $canSubmitAcceptedCandidate,
         ])->header('Cache-Control', 'private, no-store, max-age=0')
             ->header('Pragma', 'no-cache')
             ->header('X-Robots-Tag', 'noindex, nofollow');

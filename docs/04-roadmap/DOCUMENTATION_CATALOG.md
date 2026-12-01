@@ -1,3 +1,33 @@
+## ADM administration architecture closure — 2026-11-27
+
+- [ADM-C01 Administration Architecture Closure](ADM_C01_ADMINISTRATION_ARCHITECTURE_CLOSURE_2026-11-27.md) — records ADM-A–ADM-G and ADM-UX01, P01, E01, H01, S01 and F01 as complete within accepted scope; assesses implementation as complete with PHP/runtime verification limitations and recommends closure of the administration implementation phase.
+
+## M3 Technical Gate — TG-04 — 2026-11-27
+
+- [TG-04-R Repository-Only Readiness Preparation](M3_TG-04-R_REPOSITORY_ONLY_READINESS_2026-11-27.md) — completes the repository-only evidence map and readiness package; records 0/18 fully verified and blocks target-dependent work pending exact-scope authorization and owner decisions.
+- [TG-04-B Blocker Resolution & Authorization Preparation](M3_TG-04-B_BLOCKER_RESOLUTION_AND_AUTHORIZATION_PREPARATION_2026-11-27.md) — maps unresolved ISO gaps to evidence and roles, drafts a bounded non-destructive plan and exact-scope authorization request, and defines stop/readiness criteria; no target activity authorized.
+- [TG-04 Private V2 Target Isolation Verification Charter](M3_TG-04_PRIVATE_V2_TARGET_ISOLATION_VERIFICATION_CHARTER_PROPOSED_2026-11-27.md) — approved by the Product Owner on 2026-11-28 for charter/documentary readiness only; target activity remains NOT AUTHORIZED pending separate exact-scope authorization and isolation prerequisites.
+
+## M3 TG-A — Authorization and Owner Acceptance Reconciliation — 2026-11-27
+
+- [TG-A Authorization and Owner Acceptance Reconciliation](M3_TG-A_AUTHORIZATION_AND_OWNER_ACCEPTANCE_RECONCILIATION_2026-11-27.md) — records accepted owner decisions, remaining approvals, the narrow historical CLI authorization, role-acceptance scope, and TG-04 entry prerequisites. No target access or TG-04 work.
+
+## M3 Remaining Technical Prerequisite Consolidation — TG-P — 2026-11-27
+
+- [TG-P Remaining Technical Prerequisite Consolidation](M3_TG-P_REMAINING_TECHNICAL_PREREQUISITE_CONSOLIDATION_2026-11-27.md) — classifies resolved repository evidence, missing target evidence, future authorization, downstream M3 prerequisites, and TG-04 readiness. No target access or TG-04 work.
+
+## M3 Technical Gate — TG-03 — 2026-11-27
+
+- [TG-03 Security and Access Control Reconciliation](M3_TG-03_SECURITY_AND_ACCESS_CONTROL_RECONCILIATION_2026-11-27.md) — repository-level route, authentication, authorization, admin, preview, session, request-protection, test, and CI evidence reconciliation. No application change or hosted verification; independent security acceptance remains blocked.
+
+## M3 Technical Gate — TG-02 — 2026-11-27
+
+- [TG-02 Isolation and Configuration Reconciliation](M3_TG-02_ISOLATION_AND_CONFIGURATION_RECONCILIATION_2026-11-27.md) — repository-level reconciliation of environment, database, session, cache, queue, filesystem, secrets, preview gate, tests, and hosted limitations. No code change or hosted verification; M3-11-05 remains blocked.
+
+## M3 Final Technical Gate — TG-01 — 2026-11-27
+
+- [TG-01 Target and Environment Definition](M3_FINAL_STAGE_1_TARGET_AND_ENVIRONMENT_DEFINITION_2026-11-25.md) — documents the owner-selected Hostinger private V2 subfolder candidate, dedicated database intent, observed PHP/PDO baseline, Laravel entry point, required protected environment settings, and unresolved mapping/isolation evidence. TG-01 is resolved for documentary definition only; hosted acceptance and deployment remain blocked/not authorized.
+
 ## Product Owner scope amendment — 2026-11-25
 
 - [M3 Residual Execution Dependency Map](M3_RESIDUAL_EXECUTION_DEPENDENCY_MAP_2026-11-25.md) — amended to defer sequences A–C (external legal/privacy/safeguarding, security and accessibility reviews) from active completion scope at Product Owner direction; explicitly not assessed or passed.
@@ -302,7 +332,8 @@ Coordinated PR [#355](https://github.com/mattari20/listing-v2/pull/355) merged a
 
 ## M3-11 Product Owner-led internal review model — 2026-11-18
 
-- [M3-11 Product Owner-Led Internal Review Model](M3-11_PRODUCT_OWNER_LED_INTERNAL_REVIEW_MODEL_2026-11-18.md) — **Delivered — owner review pending**; records the owner's decision to conduct internal review without appointing external reviewers at this stage, defines AI-assistance limits and preserves professional-assurance, staffing, environment, recovery and release blockers. No gate is passed by delivery.
+- [M3-11 Product Owner-Led Internal Review Model](M3-11_PRODUCT_OWNER_LED_INTERNAL_REVIEW_MODEL_2026-11-18.md) — Historical owner-led review record, superseded by the 2026-11-28 project-wide owner-only review amendment for acceptance authority. No independent review is mandatory; technical, evidence, target and recovery gaps remain open.
+- [M3 Product Owner Review Model — 2026-11-28 Governance Amendment](M3_PRODUCT_OWNER_ONLY_REVIEW_MODEL_DECISION_2026-11-25.md) — Current authority: Product Owner alone reviews and accepts all project work; reconciles M3 reviewer gates while preserving substantive evidence requirements and historical decisions.
 
 ## M3-11-02 Product Owner internal data/privacy review — 2026-11-18
 
@@ -1558,7 +1589,7 @@ The R13 repository desk review assessed all twelve scenarios (R01–R12) in the 
 | Document | Purpose | Status |
 |---|---|---|
 | [M3-11-03 Product Owner Internal Security and Accessibility Desk Review](M3-11-03_PRODUCT_OWNER_INTERNAL_SECURITY_ACCESSIBILITY_DESK_REVIEW_2026-11-18.md) | Internal repository inspection of security headers, session configuration, authentication, scoped authorization, route throttling, public projection and directory accessibility | Delivered — internal evidence only; findings SEC-01–SEC-07 and A11Y-01–A11Y-04 recorded; independent review and WCAG conformance not claimed |
-| [M3-11-03 Status and Handoff](M3-11-03_STATUS_AND_HANDOFF_2026-11-17.md) | Records Product Owner-led internal review model, PR #281/#283 exact-head evidence, bounded remediation and remaining hosted/release limitations | Internal repository-only review COMPLETE / CLOSED for current private development; hosted/release assurance deferred; M3-11 overall remains blocked |
+| [M3-11-03 Status and Handoff](M3-11-03_STATUS_AND_HANDOFF_2026-11-17.md) | Records Product Owner-led internal review model, PR #281/#283 exact-head evidence, bounded remediation and remaining hosted/release limitations | Repository-only review COMPLETE for recorded scope; hosted controls and manual accessibility evidence remain open for Product Owner review; independent assessment is not required |
 
 The review identifies bounded positive evidence and remaining code/config/accessibility gaps. It does not authorize environment provisioning, active hosted testing, production access or release.
 
@@ -1566,7 +1597,7 @@ The review identifies bounded positive evidence and remaining code/config/access
 
 - [M3-11-02 Legal, Privacy and Safeguarding Review Pack](M3-11-02_LEGAL_PRIVACY_SAFEGUARDING_REVIEW_PACK_2026-11-17.md) — qualified-review scope, data-flow/questions, child-safeguarding/research considerations and exit criteria; PR #270 merged, but qualified review remains BLOCKED.
 - [M3-11-02 Reviewer Response and Owner Disposition Template](M3-11-02_REVIEWER_RESPONSE_TEMPLATE_2026-11-17.md) — blank response/sign-off and Product Owner disposition template; no review or approval implied.
-- [M3-11-02 Status and Reviewer Handoff](M3-11-02_STATUS_AND_HANDOFF_2026-11-17.md) — package states and external handoff steps.
+- [M3-11-02 Status and Reviewer Handoff](M3-11-02_STATUS_AND_HANDOFF_2026-11-17.md) — historical package preparation; current owner review/disposition and unresolved substantive evidence are recorded in the governance amendment.
 
 PR [#270](https://github.com/mattari20/listing-v2/pull/270) merged as `9ad73fcf20cb8aaab1a7e380596a93cd75b5ad09` from exact head `205a1c741d4507d463469a3165b72cf290248c52`. FND-01 CI #442 and Project documentation validation #858 passed; post-merge main identical to merge commit. M3-11-02 preparation delivered; substantive qualified review not performed.
 
@@ -1574,7 +1605,7 @@ PR [#270](https://github.com/mattari20/listing-v2/pull/270) merged as `9ad73fcf2
 
 - [M3-11-03 Independent Security and Accessibility Review Pack](M3-11-03_INDEPENDENT_SECURITY_ACCESSIBILITY_REVIEW_PACK_2026-11-17.md) — scoped security threat/control review, accessibility evaluation criteria, evidence request, safe assessment protocol and exit gates; independent assessments not performed.
 - [M3-11-03 Independent Reviewer Response Template](M3-11-03_REVIEWER_RESPONSE_TEMPLATE_2026-11-17.md) — security/accessibility coverage matrices, findings, remediation/retest and reviewer attestation.
-- [M3-11-03 Status and Reviewer Handoff](M3-11-03_STATUS_AND_HANDOFF_2026-11-17.md) — handoff steps and retained blocked status.
+- [M3-11-03 Status and Reviewer Handoff](M3-11-03_STATUS_AND_HANDOFF_2026-11-17.md) — repository review status and technical limitations; no independent reviewer is an acceptance dependency.
 
 Status: documentation-only preparation; independent security and accessibility assessments remain BLOCKED pending qualified reviewers, a pinned candidate, separately authorized isolated environment where required, findings/retest and Product Owner disposition.
 
@@ -1668,3 +1699,8 @@ The dated addendum in `RCV-01_REQUIREMENTS_CAPABILITY_RECONCILIATION_2026-11-17.
 ## M3-11 — LPS-29 Track A qualified-review handoff execution pack — 2026-11-20
 
 - [LPS-29 — GAP-03 Track A Qualified Review Handoff Execution Pack](M3-11_LPS29_GAP03_TRACK_A_QUALIFIED_REVIEW_HANDOFF_EXECUTION_PACK_2026-11-20.md) — final execution-ready cover, ordered evidence manifest, Track A scope/exclusions, reviewer qualification and independence checklist, mandatory questions, report structure and post-report disposition protocol. Repository handoff preparation complete; reviewer not appointed, qualified report not received, Gate 02 remains BLOCKED / NOT ACCEPTED.
+
+
+## M4 — Re-baseline preflight — 2026-12-01
+
+- [M4 Re-baseline and First Product Slice](M4_REBASELINE_AND_FIRST_SLICE_PLAN_2026-12-01.md) — re-baselines historical institution-management overlap and proposes a bounded admissions-facts requirements/data-contract preflight. Planning only; implementation not authorized.

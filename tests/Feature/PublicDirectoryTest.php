@@ -7,6 +7,7 @@ namespace Tests\Feature;
 use App\Services\Directory\PublicDirectoryComparisonService;
 use App\Services\Directory\PublicDirectoryQueryService;
 use App\Services\Governance\PersistedGovernanceWorkflowService;
+use App\Services\Governance\ProgrammeOfferFactWorkflowService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -97,10 +98,52 @@ final class PublicDirectoryTest extends TestCase
             ->assertDontSee('Synthetic Internal Label');
     }
 
-    public function test_institution_profile_links_published_campuses_delivery_sites_programmes_and_offer_locations(): void
+    public function test_institution_profile_and_comparison_link_published_campuses_delivery_sites_programmes_and_offer_locations(): void
     {
         $institution = $this->createEntity('institution');
         $this->publishFact($institution, 'display_name', 'Synthetic Governed Institution');
+        $this->publishFact($institution, 'overview', 'Synthetic institute overview for comparison.');
+        $this->publishFact($institution, 'city', 'Synthetic North City');
+        $this->publishFact($institution, 'public_contact_phone', '+923001234567');
+        $this->publishFact($institution, 'official_website', 'https://example.edu.pk/');
+        $admissionDefinition = $this->registryDefinition('admission_details');
+        DB::table('field_definition_versions')->where('id', $admissionDefinition)->update([
+            'presentation_metadata' => json_encode([
+                'section_key' => 'admissions',
+                'public_label' => 'Admission information',
+                'label_key' => 'synthetic.admission_details',
+            ], JSON_THROW_ON_ERROR),
+        ]);
+        $this->publishFact(
+            $institution,
+            'admission_details',
+            'Synthetic institute-level admission information.',
+            '2026-11-19 10:00:00',
+            $admissionDefinition
+        );
+        $secondInstitution = $this->createEntity('institution');
+        $this->publishFact($secondInstitution, 'display_name', 'Synthetic Institution Without Catalogue');
+        $libraryDefinition = $this->registryDefinition(
+            'institution_has_library',
+            [],
+            'public_eligible',
+            'public_eligible',
+            'boolean'
+        );
+        $this->publishFact($institution, 'institution_has_library', true, '2026-11-19 10:00:00', $libraryDefinition);
+        $suppressedLibraryClaim = $this->publishFact(
+            $secondInstitution,
+            'institution_has_library',
+            false,
+            '2026-11-19 10:00:00',
+            $libraryDefinition
+        );
+        (new PersistedGovernanceWorkflowService)->suppressPublication(
+            $this->actor('library-fact-suppressor', ['suppress_publication']),
+            $suppressedLibraryClaim['snapshot_id'],
+            'synthetic_public_test',
+            'Synthetic facility information suppressed.'
+        );
 
         $campus = $this->createEntity('campus');
         $this->publishFact($campus, 'display_name', 'Synthetic North Campus');
@@ -155,13 +198,57 @@ final class PublicDirectoryTest extends TestCase
             'updated_at' => now(),
         ]);
 
+        $qualification = $this->createEntity('qualification');
+        $this->publishFact($qualification, 'display_name', 'Synthetic Published Qualification');
+        $awardingBody = $this->createEntity('awarding_body');
+        $qualificationClaim = $this->publishFact($programme, 'programme_qualification', [
+            'programme_entity_id' => $programme,
+            'qualification_entity_id' => $qualification,
+            'awarding_body_entity_id' => $awardingBody,
+        ]);
+        DB::table('programme_qualification_links')->insert([
+            'id' => (string) Str::uuid(),
+            'programme_entity_id' => $programme,
+            'qualification_entity_id' => $qualification,
+            'awarding_body_entity_id' => $awardingBody,
+            'status' => 'active',
+            'claim_version_id' => $qualificationClaim['version_id'],
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $suppressedQualification = $this->createEntity('qualification');
+        $this->publishFact($suppressedQualification, 'display_name', 'Synthetic Qualification With Suppressed Relationship');
+        $suppressedQualificationClaim = $this->publishFact($programme, 'programme_qualification', [
+            'programme_entity_id' => $programme,
+            'qualification_entity_id' => $suppressedQualification,
+            'awarding_body_entity_id' => $awardingBody,
+        ]);
+        DB::table('programme_qualification_links')->insert([
+            'id' => (string) Str::uuid(),
+            'programme_entity_id' => $programme,
+            'qualification_entity_id' => $suppressedQualification,
+            'awarding_body_entity_id' => $awardingBody,
+            'status' => 'active',
+            'claim_version_id' => $suppressedQualificationClaim['version_id'],
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        (new PersistedGovernanceWorkflowService)->suppressPublication(
+            $this->actor('qualification-link-suppressor', ['suppress_publication']),
+            $suppressedQualificationClaim['snapshot_id'],
+            'synthetic_public_test',
+            'Synthetic qualification relationship suppression.'
+        );
+
         $offerClaim = $this->publishFact($programme, 'programme_offer', [
             'programme_entity_id' => $programme,
             'delivery_location_entity_id' => $campus,
             'admission_cycle' => 'Synthetic 2027 Intake',
         ]);
+        $offerId = (string) Str::uuid();
         DB::table('programme_offers')->insert([
-            'id' => (string) Str::uuid(),
+            'id' => $offerId,
             'programme_entity_id' => $programme,
             'delivery_location_entity_id' => $campus,
             'admission_cycle' => 'Synthetic 2027 Intake',
@@ -170,6 +257,56 @@ final class PublicDirectoryTest extends TestCase
             'valid_to' => null,
             'claim_version_id' => $offerClaim['version_id'],
             'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        $this->publishOfferFact(
+            $offerId,
+            'eligibility_rule',
+            'eligibility',
+            ['text' => 'Synthetic published admission requirement.'],
+            $offerClaim['evidence_id'],
+            'synthetic.comparison.eligibility.v1',
+            30
+        );
+        $this->publishOfferFact(
+            $offerId,
+            'application_deadline',
+            'deadline',
+            ['date' => '2027-01-15'],
+            $offerClaim['evidence_id'],
+            'synthetic.comparison.deadline.v1',
+            30
+        );
+        $this->publishOfferFact(
+            $offerId,
+            'application_fee',
+            'fee',
+            ['component' => 'Application fee', 'amount' => '0.00', 'currency' => 'PKR'],
+            $offerClaim['evidence_id'],
+            'synthetic.comparison.fee.v1',
+            30
+        );
+        $this->publishOfferFact(
+            $offerId,
+            'semester_fee',
+            'fee',
+            ['component' => 'Semester fee', 'amount' => '12500.00', 'currency' => 'PKR'],
+            $offerClaim['evidence_id'],
+            'synthetic.comparison.expired-fee.v1',
+            30,
+            '2026-01-01'
+        );
+        $staleFeeVersion = $this->publishOfferFact(
+            $offerId,
+            'tuition_fee',
+            'fee',
+            ['component' => 'Tuition fee', 'amount' => '900.00', 'currency' => 'USD'],
+            $offerClaim['evidence_id'],
+            'synthetic.comparison.stale-fee.v1',
+            30
+        );
+        DB::table('programme_offer_fact_versions')->where('id', $staleFeeVersion)->update([
+            'observed_at' => now()->subDays(31),
             'updated_at' => now(),
         ]);
 
@@ -260,6 +397,115 @@ final class PublicDirectoryTest extends TestCase
         $this->get('/directory?type=delivery_site')
             ->assertOk()
             ->assertSee('Synthetic East Delivery Site');
+
+        $comparison = $this->withSession(['directory_shortlist' => [$institution, $secondInstitution]])
+            ->get('/directory/compare')
+            ->assertOk()
+            ->assertSee('Institute overview')
+            ->assertSee('institution-comparison-wrap', false)
+            ->assertSee('class="comparison-section-nav"', false)
+            ->assertSee('href="#comparison-section-fees"', false)
+            ->assertSee('href="#comparison-section-facilities"', false)
+            ->assertSee('@media (max-width: 48rem)', false)
+            ->assertSee('<caption class="visually-hidden">Side-by-side comparison</caption>', false)
+            ->assertSee('scope="rowgroup"', false)
+            ->assertSee('aria-level="2"', false)
+            ->assertSee('.table-wrap:focus-visible', false)
+            ->assertSee('min-height: 2.75rem', false)
+            ->assertSee('overscroll-behavior-inline: contain', false)
+            ->assertSee('overflow-wrap: anywhere', false)
+            ->assertSee('Location and campuses')
+            ->assertSee('Programmes and qualifications')
+            ->assertSee('Programme availability and admission cycles')
+            ->assertSee('Contact and official links')
+            ->assertSee('Institute-level admission information')
+            ->assertSee('Programme-level published offer facts')
+            ->assertSee('Fees')
+            ->assertSee('Facilities')
+            ->assertSee('Fees published for programme offers')
+            ->assertSee('Synthetic institute overview for comparison.')
+            ->assertSee('Synthetic institute-level admission information.')
+            ->assertSee('Synthetic North City')
+            ->assertSee('Synthetic North Campus')
+            ->assertSee('Synthetic East Delivery Site')
+            ->assertSee('Synthetic Computing Programme')
+            ->assertSee('Synthetic Published Qualification')
+            ->assertSee('Has library')
+            ->assertSee('Yes')
+            ->assertSee('Synthetic 2027 Intake')
+            ->assertSee('Synthetic published admission requirement.')
+            ->assertSee('2027-01-15')
+            ->assertSee('PKR 0.00')
+            ->assertSee('PKR 12500.00')
+            ->assertSee('USD 900.00')
+            ->assertSee('Expired — historical information only')
+            ->assertSee('Stale — verify before relying')
+            ->assertDontSee('Synthetic Qualification With Suppressed Relationship')
+            ->assertSee('Not stated in approved public information')
+            ->assertSee('Remove')
+            ->assertDontSee('Synthetic Suppressed Intake')
+            ->assertDontSee('Synthetic Tampered Cycle');
+        $comparison->assertSee('<a href="https://example.edu.pk/" target="_blank" rel="noopener noreferrer"', false);
+
+        $institutionProfile = app(PublicDirectoryQueryService::class)->find($institution);
+        $programmeProfile = collect($institutionProfile['catalogue']['programmes'])
+            ->firstWhere('id', $programme);
+        $this->assertNotNull($programmeProfile);
+        $this->assertSame(
+            ['Synthetic 2027 Intake'],
+            array_column($programmeProfile['published_offer_facts'], 'admission_cycle')
+        );
+        $this->assertSame('Synthetic North Campus', $programmeProfile['published_offer_facts'][0]['location']);
+        $feeFacts = collect($programmeProfile['published_offer_facts'][0]['fee_facts'])->keyBy('key');
+        $this->assertSame('0.00', $feeFacts['application_fee']['value']['amount']);
+        $this->assertSame('expired', $feeFacts['semester_fee']['state']);
+        $this->assertSame('stale', $feeFacts['tuition_fee']['state']);
+        $this->assertSame(1, substr_count($comparison->getContent(), 'PKR 0.00'));
+        $secondInstitutionProfile = app(PublicDirectoryQueryService::class)->find($secondInstitution);
+        $this->assertNotContains('institution_has_library', array_column($secondInstitutionProfile['facts'], 'key'));
+        $facilityComparison = app(PublicDirectoryComparisonService::class)->compare([
+            $institutionProfile,
+            $secondInstitutionProfile,
+        ]);
+        $libraryRow = collect($facilityComparison['sections'][8]['rows'])
+            ->firstWhere('key', 'institution_has_library');
+        $this->assertSame('Yes', $libraryRow['values'][$institution]['value']);
+        $this->assertSame('not_stated', $libraryRow['values'][$secondInstitution]['state']);
+
+        $sectionPositions = array_map(
+            static fn (string $heading): int|false => strpos($comparison->getContent(), $heading),
+            [
+                'Institute overview',
+                'Location and campuses',
+                'Programmes and qualifications',
+                'Programme availability and admission cycles',
+                'Contact and official links',
+                'Institute-level admission information',
+                'Programme-level published offer facts',
+                'Fees',
+                'Facilities',
+            ]
+        );
+        $this->assertNotContains(false, $sectionPositions);
+        $sortedPositions = $sectionPositions;
+        sort($sortedPositions);
+        $this->assertSame($sortedPositions, $sectionPositions);
+
+        $urduComparison = $this->withSession(['directory_shortlist' => [$institution, $secondInstitution]])
+            ->get('/directory/compare?lang=ur')
+            ->assertOk()
+            ->assertSee('ادارے کا تعارف')
+            ->assertSee('مقام اور کیمپسز')
+            ->assertSee('پروگرامز اور تعلیمی اسناد')
+            ->assertSee('پروگرامز کی دستیابی اور داخلے کے ادوار')
+            ->assertSee('رابطہ اور سرکاری روابط')
+            ->assertSee('ادارے کے داخلے کی معلومات')
+            ->assertSee('پروگرام کی شائع شدہ پیشکشوں کی معلومات')
+            ->assertSee('فیس')
+            ->assertSee('سہولیات');
+        $urduComparison->assertSee('<html lang="ur" dir="rtl">', false)
+            ->assertSee('موازنے کے حصے')
+            ->assertSee('افقی طور پر سوائپ کریں');
     }
 
     public function test_urdu_interface_is_session_persistent_and_preserves_approved_source_language_facts(): void
@@ -846,6 +1092,42 @@ final class PublicDirectoryTest extends TestCase
         $this->assertSame('not_stated', $result['rows'][0]['values']['synthetic-programme-two']['state']);
     }
 
+    public function test_institution_comparison_service_orders_supported_sections_and_excludes_unsupported_facts(): void
+    {
+        $result = app(PublicDirectoryComparisonService::class)->compare([
+            [
+                'id' => 'synthetic-institution-one',
+                'type' => 'institution',
+                'facts' => [
+                    ['key' => 'overview', 'label' => 'Overview', 'section' => 'legacy', 'value' => 'Synthetic overview', 'observed_at' => null],
+                    ['key' => 'city', 'label' => 'City', 'section' => 'legacy', 'value' => 'Synthetic city', 'observed_at' => null],
+                    ['key' => 'programme_title', 'label' => 'Programme', 'section' => 'academic', 'value' => 'Synthetic programme', 'observed_at' => null],
+                    ['key' => 'public_contact_phone', 'label' => 'Public contact phone', 'section' => 'legacy', 'value' => '+923001234567', 'observed_at' => null],
+                    ['key' => 'admission_details', 'label' => 'Admissions', 'section' => 'admissions', 'value' => 'Synthetic admissions', 'observed_at' => null],
+                    ['key' => 'institution_fees', 'label' => 'Fees', 'section' => 'fees', 'value' => 'Synthetic fees', 'observed_at' => null],
+                    ['key' => 'institution_facilities', 'label' => 'Facilities', 'section' => 'legacy', 'value' => 'Synthetic facilities', 'observed_at' => null],
+                    ['key' => 'institution_has_library', 'label' => 'Has library', 'section' => 'additional_information', 'value' => 'Yes', 'observed_at' => null],
+                ],
+            ],
+            [
+                'id' => 'synthetic-institution-two',
+                'type' => 'institution',
+                'facts' => [],
+            ],
+        ]);
+
+        $this->assertSame(
+            ['overview', 'locations', 'programmes', 'availability', 'contact', 'admissions', 'programme_offer_facts', 'fees', 'facilities'],
+            array_column($result['sections'], 'key')
+        );
+        $this->assertSame(['overview'], array_column($result['sections'][0]['rows'], 'key'));
+        $this->assertSame(['city'], array_column($result['sections'][1]['rows'], 'key'));
+        $this->assertSame(['programme_title'], array_column($result['sections'][2]['rows'], 'key'));
+        $this->assertSame(['public_contact_phone'], array_column($result['sections'][4]['rows'], 'key'));
+        $this->assertSame(['admission_details'], array_column($result['sections'][5]['rows'], 'key'));
+        $this->assertSame(['institution_has_library'], array_column($result['sections'][8]['rows'], 'key'));
+    }
+
     public function test_programme_comparison_shows_approved_catalogue_level_description_and_parent_institution(): void
     {
         $firstInstitution = $this->createEntity('institution');
@@ -1229,6 +1511,76 @@ final class PublicDirectoryTest extends TestCase
             'authorization_id' => $authorizationId,
             'snapshot_id' => $snapshotId,
         ];
+    }
+
+    private function publishOfferFact(
+        string $offerId,
+        string $factKey,
+        string $category,
+        array $value,
+        string $evidenceId,
+        string $freshnessPolicyKey,
+        int $freshnessDays,
+        ?string $validTo = null
+    ): string {
+        $now = now();
+        $suffix = (string) Str::uuid();
+        DB::table('programme_offer_fact_freshness_policies')->insert([
+            'id' => (string) Str::uuid(),
+            'policy_key' => $freshnessPolicyKey,
+            'idempotency_key' => 'public-directory-offer-policy-'.$suffix,
+            'category' => $category,
+            'freshness_days' => $freshnessDays,
+            'owner_actor_id' => 'synthetic-public-directory-policy-owner',
+            'policy_version' => 'synthetic-public-directory-policy-v1',
+            'status' => 'approved',
+            'approved_at' => $now,
+            'valid_from' => $now->copy()->subDay(),
+            'valid_to' => null,
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+
+        $workflow = app(ProgrammeOfferFactWorkflowService::class);
+        $version = $workflow->submit(
+            $this->actor('offer-submitter-'.$suffix, ['submit_offer_fact']),
+            $offerId,
+            $factKey,
+            $category,
+            'known',
+            $value,
+            [$evidenceId],
+            $now->copy()->subMinutes(5)->toDateTimeString(),
+            null,
+            $validTo,
+            $freshnessPolicyKey,
+            $freshnessDays,
+            'public-directory-offer-submit-'.$suffix
+        );
+        $case = $workflow->openAdjudicationCase(
+            $this->actor('offer-case-opener-'.$suffix, ['open_adjudication']),
+            $version,
+            'public-directory-offer-case-'.$suffix
+        );
+        $decision = $workflow->decideAdjudication(
+            $this->actor('offer-adjudicator-'.$suffix, ['adjudicate_claim']),
+            $case,
+            'accepted',
+            'synthetic_acceptance',
+            'Accepted synthetic public directory offer fact.',
+            'synthetic-public-directory-policy-v1'
+        );
+        $workflow->authorizePublication(
+            $this->actor('offer-publisher-'.$suffix, ['authorize_publication']),
+            $version,
+            $decision,
+            'directory',
+            'anonymous',
+            'synthetic-public-directory-policy-v1',
+            'public-directory-offer-publication-'.$suffix
+        );
+
+        return $version;
     }
 
     private function registryDefinition(

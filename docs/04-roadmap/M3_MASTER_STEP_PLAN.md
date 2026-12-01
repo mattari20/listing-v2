@@ -1,6 +1,35 @@
+## M3 bounded closure target — Product Owner decision and current disposition (2026-12-01)
+
+The Product Owner set the M3 closure target to **bounded repository implementation, synthetic/local verification, documentation and Product Owner acceptance**. This decision supersedes the F06 ambiguity about whether deferred M3-11 release gates prevent closure: **M3-11 production/release execution is deferred and conditional; its operational gates are not blockers to this bounded M3 closure unless a specific gate is explicitly required by the bounded acceptance criteria.** No production, human-participant, live-data or hosted-operation authorization is implied. This is a scope boundary, not a waiver of a required bounded acceptance criterion.
+
+Within this closure target, the M3-10 activity evidence is the already accepted synthetic readiness exercise and its M10-06 report; a separate human/data-bearing or hosted pilot is not required or authorized. Participant, real-data/source, hosted-operational and production gates remain applicable only if such activity is separately proposed and authorized.
+
+The Product Owner amended the M10-01 charter on 2026-12-01 to remove its 14-calendar-day elapsed-duration requirement; the bounded synthetic/local verification and substantive success criteria remain. Fresh runtime execution of the focused PHP workflow tests was unavailable in this agent environment. On 2026-12-01, the Product Owner accepted the available bounded M3 evidence with this limitation explicitly recorded. Overall M3 is **CLOSED / ACCEPTED** against the bounded closure target. Dynamic authorization/validation, correction, publication-safeguard and critical-defect status remain unverified here and are documented limitations; runtime and real-data/source validation are deferred to future milestones. M3-11 remains deferred/conditional, with no production, hosted, live-data or human-participant authority. See the detailed M10-06 acceptance and limitation record in [M3 Final Acceptance and Closure Reconciliation](M3_FINAL_ACCEPTANCE_RECONCILIATION_2026-11-21.md).
+
+---
+
+## ADM-C01 — Administration architecture closure — 2026-11-27
+
+**Status: IMPLEMENTATION-COMPLETE WITH VERIFICATION LIMITATIONS.** The accepted ADM-A–ADM-G, ADM-UX01, ADM-P01, ADM-E01, ADM-H01, ADM-S01 and ADM-F01 work is recorded as complete within its bounded scope. No genuine outstanding administration implementation gap was identified by the closure assessment. PHP/test execution was unavailable for the recent workspace integration, so runtime verification remains limited; this does not reopen implementation or imply a product defect.
+
+- Closure assessment: [ADM-C01 Administration Architecture Closure](ADM_C01_ADMINISTRATION_ARCHITECTURE_CLOSURE_2026-11-27.md).
+- Recommended disposition: close the administration architecture implementation phase for the listed accepted agendas. Do not infer runtime, operational, production or broader M3 acceptance.
+
+---
+
+## Current project review and acceptance authority — 2026-11-28
+
+The Product Owner alone reviews, verifies, evaluates, accepts, rejects and approves all project work and deliverables. Independent reviewers, second-party review, external assurance, third-party verification and external approval are not M3 or project acceptance requirements. The 2026-11-28 amendment to [M3 Product Owner Review Model](M3_PRODUCT_OWNER_ONLY_REVIEW_MODEL_DECISION_2026-11-25.md) supersedes contrary wording throughout older plans and handoff records; those records remain historical. Security, privacy, legal, safeguarding, accessibility, testing, evidence and risk requirements remain in force and must be assessed against actual evidence and limitations. Missing verification is not converted to completion. Q3 and Q4 remain unchanged; Step 03/Q5 reviewer-selection provisions are historical and no longer completion dependencies.
+
+**Current Gate 02/03 disposition:** No reviewer is required. Gate 02 still needs Product Owner review and disposition of substantive legal/privacy/safeguarding questions and applicable evidence. Gate 03 still has substantive gaps: hosted configuration has not been verified and the manual accessibility areas remain NOT PERFORMED. Neither gate is promoted by this amendment.
+
+**TG-04 charter: APPROVED by the Product Owner on 2026-11-28.** This is charter approval only; target verification remains **NOT STARTED / NOT AUTHORIZED**. The bounded repository-documentary review mapped candidate facts and ISO-01–ISO-18; exact target/resource identity and sufficient pre-access isolation evidence remain unresolved. The next documentary step is completing the existing owner-controlled target/resource inventory from already available redacted records. Any target access or test still requires separate exact-scope authorization and all charter entry criteria.
+
+---
+
 ## M3-C01 — Independent reviewer handoff reconciliation — 2026-11-21
 
-**Repository preparation: COMPLETE. End-to-end C01: BLOCKED pending real independent reviewer and written assessment.**
+**Historical status at publication (2026-11-21):** repository preparation complete; end-to-end C01 was then blocked pending an independent reviewer and written assessment. Under the 2026-11-28 amendment, reviewer appointment/report is no longer a completion dependency. The underlying evidence and Product Owner disposition requirements remain.
 
 - Existing [LPS-29 Track A Qualified Review Handoff Execution Pack](M3-11_LPS29_GAP03_TRACK_A_QUALIFIED_REVIEW_HANDOFF_EXECUTION_PACK_2026-11-20.md) already contains the scope, exclusions, ordered evidence manifest, reviewer qualification/independence criteria, mandatory questions, report format and post-report owner-disposition protocol; this agenda verified and reused it rather than duplicating it.
 - C01 reconciliation: [M3-C01 Independent Reviewer Handoff Reconciliation](M3_C01_INDEPENDENT_REVIEWER_HANDOFF_RECONCILIATION_2026-11-21.md).
@@ -253,7 +282,7 @@ Weights are planning allocations for the M3 programme and total 100%. They may b
 | M3-07 | AI Data-Agent | 10% | Quarantined evidence workflow, deterministic checks, entity resolution, human review and evaluation | M3-03; source-specific gates |
 | M3-08 | Identity, Reviews and Security | 10% | A/B identity and authorization plus C/D synthetic moderation, appeals and privacy/security verification foundations delivered for local/CI; independent release reviews remain open; reviews post-launch | M3-02; M3-03 |
 | M3-09 | Quality and Operational Hardening | 8% | Complete for authorized synthetic-only local/CI scope; independent/production operational evidence remains open | M3-04 through M3-08 as applicable |
-| M3-10 | Pilot and Launch Readiness | 7% | Readiness planning in progress; bounded pilot, participants, data and operational safeguards require separate owner approvals | M3-09; explicit bounded pilot approval |
+| M3-10 | Pilot and Launch Readiness | 7% | Bounded M3 synthetic readiness evidence accepted by Owner with documented runtime verification limitations; human/hosted/production pilot readiness remains NOT ACCEPTED and no pilot/go-no-go is authorized | M3-09; accepted bounded readiness charter |
 | M3-11 | Controlled Production Launch | 6% | Production release and monitored operation after separate explicit production/launch authorization | M3-10; separate written launch approval |
 
 ## 4. Step definitions and acceptance evidence
@@ -880,26 +909,50 @@ C05 closes only the repository reconciliation agenda. M3-11-06 remains BLOCKED /
 
 ## Remaining M3 roadmap — Step 01: Independent Review Readiness — 2026-11-21
 
-**Repository preparation: COMPLETE. Independent reviews: NOT COMMISSIONED / NOT PERFORMED. Gate 02 and independent Gate 03 assurance remain BLOCKED / NOT ACCEPTED.**
+**Historical preparation record: COMPLETE.** The independent review handoff was prepared at that date. Under the 2026-11-28 owner-only governance amendment, independent reviews are not acceptance requirements; their absence is not a current blocker. Substantive risks and missing evidence remain subject to Product Owner review.
 
-- Step 01 reconciles the existing M3-11-02 legal/privacy/safeguarding packs (including LPS-20/LPS-29), the C01 reviewer handoff, the C02 security/accessibility pack, the M3-11-03 reviewer pack and the M3-12 A08/RCV-B05 manual accessibility evidence.
+- Step 01 historically reconciled the existing legal/privacy/safeguarding and security/accessibility handoff packs and accessibility evidence. These materials remain evidence inputs, not a reviewer-selection or external-assurance requirement.
 - Readiness report: [M3 Remaining Roadmap Step 01 — Independent Review Readiness](M3_REMAINING_ROADMAP_STEP01_INDEPENDENT_REVIEW_READINESS_2026-11-21.md).
-- All documentary handoff packs are ready for Product Owner-led reviewer selection. No reviewer identity/competence/independence, engagement, independent report or Product Owner report disposition is evidenced.
-- The next required input is a Product Owner decision on qualified reviewer(s), exact workstream scopes, confidentiality/evidence channel and whether any fee/cost ceiling is approved. No contact, appointment, procurement, external engagement or spend is authorized by this repository-only step.
-- M3-11-02 / Gate 02 remains BLOCKED / NOT ACCEPTED; M3-11-03 independent security/accessibility assurance remains BLOCKED / NOT ACCEPTED. Overall M3 remains OPEN / PARTIALLY COMPLETE — NOT CLOSED.
+- As of the 2026-11-21 preparation record, no reviewer was selected or assessment received. Under the 2026-11-28 amendment, this absence is not a blocker and no reviewer selection is required.
+- Gate 02 requires Product Owner review/disposition of substantive legal/privacy/safeguarding evidence and unresolved facts. Gate 03's actual unverified hosted controls and unperformed manual accessibility checks remain open; no independent report is required. Overall M3 remains OPEN / PARTIALLY COMPLETE — NOT CLOSED.
 
 
 ## Remaining M3 roadmap — Step 02: Adult-only technical access prerequisite — 2026-11-21
 
-**Product Owner Q3: ACCEPTED — OPTION A.** A technically enforceable and verified adult-only restriction is mandatory before any public launch or user-facing access. A written policy alone is insufficient. The current code has no proven age-assurance/access-denial mechanism; no mechanism or personal-data processing is authorized by this decision. Any proposal requires qualified independent legal/privacy/safeguarding review and separate exact-scope Product Owner approval before implementation. Until implemented and objectively verified, no public/user access, pilot or launch is permitted. See [Q3 owner decision](M3-11-02_OWNER_DECISION_Q3_TECHNICAL_ADULT_ONLY_RESTRICTION_LAUNCH_PREREQUISITE_2026-11-21.md).
+**Product Owner Q3: ACCEPTED — OPTION A (substantive decision unchanged).** A technically enforceable and verified adult-only restriction remains mandatory before public/user-facing access, pilot or launch; policy alone is insufficient, and the mechanism is not proven or authorized. The earlier qualified-independent-review prerequisite for any proposal is superseded by the 2026-11-28 owner-only review amendment. The Product Owner reviews the evidence and approves/rejects any future bounded proposal; this does not mark the technical restriction implemented or verified. See [Q3 owner decision](M3-11-02_OWNER_DECISION_Q3_TECHNICAL_ADULT_ONLY_RESTRICTION_LAUNCH_PREREQUISITE_2026-11-21.md).
 
-**Next agenda — Step 03: reviewer selection and engagement boundary.** The existing Step 01 readiness pack and zero-budget lead register are the basis. No reviewer is yet verified or selected; no contact or engagement is authorized. The Product Owner must decide whether the next reviewer-selection effort remains strictly no-fee (PKR 0), identify which workstreams may be prioritized, and approve the exact confidential evidence channel and engagement boundary. This is not authority to contact anyone. Gate 02 and independent Gate 03 assurance remain BLOCKED; overall M3 remains OPEN / PARTIALLY COMPLETE — NOT CLOSED.
+**Step 03: APPROVED / RECORDED — historical reviewer-contact boundary; no longer an acceptance workstream.** Its no-contact/no-evidence-sharing/no-engagement boundary remains effective absent separate explicit authorization. The 2026-11-28 owner-only decision removes reviewer selection and engagement from the required M3 path. Q4's PKR 0 ceiling and priority order remain unchanged as historical approved constraints; they do not create a reviewer task.
 
 
 ## Remaining M3 roadmap — Step 04: Reviewer capability and separation decision — 2026-11-21
 
 **Q4 priority order: ACCEPTED — OPTION A.** Legal/privacy/safeguarding first, security second, accessibility third. The no-fee-only ceiling remains PKR 0. This is preparation only; no reviewer has been verified, selected, contacted or appointed.
 
-**Next Product Owner decision (Q5):** determine the reviewer staffing model. Recommended: use separate qualified independent reviewers for legal/privacy/safeguarding, security and accessibility unless a proposed individual can independently demonstrate current competence, relevant experience and independence in every discipline they are asked to assess, and can issue distinct workstream conclusions. No candidate is presumed to meet that standard. The decision must not be interpreted as authority to contact or engage anyone.
+**Q5 status: APPROVED / RECORDED — HISTORICAL STAFFING DECISION; SUPERSEDED as a mandatory project acceptance model on 2026-11-28.** The historical decision selected separate qualified independent reviewers. The current project uses Product Owner-only review; no reviewer must be recruited or appointed. Q4 and Step 03 remain unchanged, and no external contact or engagement is authorized by this reconciliation.
 
-The next preparation work may define objective capability evidence and a discipline-by-discipline screening matrix using only synthetic examples. It must not claim that public leads are qualified, available, independent or willing. Any actual selection, contact, evidence sharing, appointment or external review requires a separate exact-scope Product Owner authorization. Gate 02 and independent Gate 03 assurance remain BLOCKED; overall M3 remains OPEN / PARTIALLY COMPLETE — NOT CLOSED.
+**Historical repository preparation following Q5: COMPLETE; no further reviewer screening is required.** The [synthetic reviewer capability matrix](M3_REVIEWER_CAPABILITY_SCREENING_MATRIX_SYNTHETIC_2026-11-28.md) and [public-source screening report](M3_REMAINING_ROADMAP_STEP01_INDEPENDENT_REVIEW_READINESS_2026-11-21.md) are retained as historical preparation; they do not define a shortlist or a project completion dependency. Q3/Q4 and the non-authorization boundaries in Step 03 remain unchanged. Gate 02 remains pending owner review of substantive evidence and unresolved facts; Gate 03 remains open only for its actual verification gaps, including hosted configuration and unperformed manual accessibility checks.
+
+## M3-10 repository-only synthetic evidence verification — 2026-11-30
+
+This supplemental code/test record is mapped only to the existing M10-03 package, “Data inventory, source rights, privacy, retention and deletion gate,” because that package is the repository's actual M3-10 source/data agenda. It does not define or renumber M3-10 agendas, supersede M10-01–M10-06 or M10-G01–G14, or change any pilot-readiness disposition.
+
+The fixed synthetic evidence processor now returns deterministic per-reference qualification metadata: source family, source-authorization and evidence-reference IDs, narrowly scoped synthetic purpose/method/territory, source-authorization decision, fixture-content mapping result, current evidence status/use state, explicit limitations and a statement that authorization is re-evaluated on each processing run. Only the fixed synthetic fixture can receive `qualified_for_synthetic_processing`; an unmapped digest remains `unverified` and contributes no field value. Quarantined evidence remains identified as `quarantined_pending_review`; source authorization does not imply evidence approval, claim verification, adjudication or publication. Revoked, expired and scope-mismatched authorization continues to fail closed. Per-field candidate provenance carries these qualification records through the existing proposal validator and audit metadata.
+
+Verification: `SyntheticAgentProposalAdapterTest` passed (29 tests, 391 assertions). `FieldAwareClaimProposalTest`, `EditorialReviewServiceTest` and `PersistedGovernanceWorkflowTest` passed together (50 tests, 183 assertions). `CoreGovernancePersistenceTest` passed separately (5 tests, 14 assertions). An expanded governance regression run covering those suites plus `GovernanceServiceContractTest` ran 67 tests: 66 passed and one failed. The failure is the existing `test_entry_point_policy_is_expressed_as_a_single_service_capability_boundary`, which flags direct DB access in the already-modified `AdministrationWorkspaceController`; this execution did not modify that controller. PHP syntax checks passed for `SyntheticFixtureEvidenceCandidateProcessor.php`, `EvidenceCandidateProcessor.php`, `FieldAwareClaimProposalService.php` and `SyntheticAgentProposalAdapterTest.php`; `git diff --check` passed. A transient non-deterministic response failure from an earlier wall-clock qualification timestamp was corrected by removing that timestamp; the final focused run passed.
+
+**Disposition:** Supplemental synthetic-only source/data handling and provenance behavior is verified in local tests. M10-03 remains SYNTHETIC ONLY / blocked for real or external-source data pending its existing source-rights, data-purpose, privacy and lifecycle decisions. No M3-10 agenda is marked complete by this implementation, and M3-10 pilot readiness remains NOT ACCEPTED.
+
+
+## M3-10 local readiness verification update — M10-01, M10-03 and M10-05 — 2026-11-30
+
+The focused local test results and limitations are recorded in the [M3-10 Final Readiness Gate Reconciliation](M3-10_FINAL_READINESS_GATE_RECONCILIATION.md) dated 2026-11-30 addendum. In summary, the university representative workflow passed 16 tests / 200 assertions; the fixed synthetic evidence/provenance workflow passed 29 / 391; local SQLite backup/restore passed in a 6-test suite; persisted conflict/rollback passed 9 / 39; synthetic moderation/privacy passed 11 / 48; and logging retention/configuration passed 4 tests / 27 assertions with 1 test skipped.
+
+The same bounded run initially exposed a test defect in the already-modified `InstitutionCampusWorkflowTest` (the chained POST response was not assigned before later `$response` assertions). The assignment was restored without changing test behavior; the combined representative/campus suite then passed **23 tests / 265 assertions**. PHP syntax checks and `git diff --check` passed for the implementation work recorded in the preceding supplemental M10-03 update.
+
+**Package disposition:** M10-01 remains PARTIALLY PREPARED / CHARTER OPEN; M10-03 remains SYNTHETIC ONLY; M10-05 remains DESIGN / LIMITED SYNTHETIC EVIDENCE. M10-02 remains BLOCKED / NOT AUTHORIZED for human activity, and M10-04 remains blocked pending accepted operational owners. No owner decision, pilot acceptance, numerical pilot threshold, RPO/RTO, live recovery, or M10-G disposition is inferred or changed.
+
+## M3-10 M10-01 charter closure assessment — 2026-11-30
+
+The M10-01 candidate boundary is reconciled to the existing authenticated university representative proposal, editorial-review and correction workflow. The Product Owner accepted the bounded synthetic readiness charter on 2026-11-30: one workflow, zero participants, 14 calendar days, local/synthetic CI only, and recorded success/stop/exit criteria. The application does not enforce a pilot-specific one-workflow surface; other institution workflows remain available. The acceptance-criteria evidence and current test-runtime limitation are recorded in the [M3-10 Final Readiness Gate Reconciliation](M3-10_FINAL_READINESS_GATE_RECONCILIATION.md).
+
+**M10-01 disposition: ACCEPTED — BOUNDED SYNTHETIC READINESS CHARTER; exercise outcome not yet verified.** The Owner's acceptance does not authorize a human pilot or waive any other M10 gate. M10-G01 remains open for any human/hosted/data-bearing pilot; M10-02–M10-06 retain their prior dispositions. No hosted, human, real-data, external-source or production activity is authorized.

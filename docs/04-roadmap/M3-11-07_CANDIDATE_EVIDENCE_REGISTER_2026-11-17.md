@@ -1,17 +1,19 @@
 # M3-11-07 — Candidate Evidence Register
 
+> **Current governance amendment (2026-11-28):** External or independent reviewer conclusions are not candidate-entry or project acceptance prerequisites. The Product Owner reviews actual candidate evidence and limitations. Candidate evidence, technical and authorization gates remain open until supported by evidence; this notice does not create or accept a release candidate.
+
 **Date:** 2026-11-17  
 **Status:** Blank control register; no candidate exists.  
-**Rule:** Do not mark an item PASS based on planning documents, historical CI or a different commit/environment. Every future entry must identify its evidence source, exact candidate, date and accountable reviewer.
+**Rule:** Do not mark an item PASS based on planning documents, historical CI or a different commit/environment. Every future entry must identify its evidence source, exact candidate, date and Product Owner disposition where review applies.
 
-| ID | Evidence item | Required source / accountable party | Candidate reference | Status | Evidence link / ID | Reviewer / date |
+| ID | Evidence item | Required source / accountable party | Candidate reference | Status | Evidence link / ID | Product Owner disposition / date |
 |---|---|---|---|---|---|---|
-| RC-01 | Entry-gate approval: legal/privacy/safeguarding | Qualified reviewers + Product Owner | NOT CREATED | BLOCKED | — | — |
-| RC-02 | Entry-gate approval: independent security | Independent qualified security reviewer | NOT CREATED | BLOCKED | — | — |
-| RC-03 | Entry-gate approval: accessibility | Qualified accessibility reviewer | NOT CREATED | BLOCKED | — | — |
+| RC-01 | Entry-gate disposition: legal/privacy/safeguarding evidence and applicable facts | Product Owner review; underlying evidence and unresolved facts required | NOT CREATED | BLOCKED | — | — |
+| RC-02 | Entry-gate disposition: security evidence and residual risks | Product Owner review of candidate-specific evidence; underlying security verification required | NOT CREATED | BLOCKED | — | — |
+| RC-03 | Entry-gate disposition: accessibility evidence and limitations | Product Owner review; applicable manual accessibility evidence remains required | NOT CREATED | BLOCKED | — | — |
 | RC-04 | Named human operational role acceptance and coverage | Product Owner + accepting role holders | NOT CREATED | BLOCKED | — | — |
-| RC-05 | V2-only private environment and isolation evidence | Authorized provisioner + independent verifier | NOT CREATED | BLOCKED | — | — |
-| RC-06 | Backup/restore/rollback rehearsal and approved RPO/RTO | Recovery owner + independent verifier + Product Owner | NOT CREATED | BLOCKED | — | — |
+| RC-05 | V2-only private environment and isolation evidence | Authorized provisioner; Product Owner reviews attributable isolation evidence | NOT CREATED | BLOCKED | — | — |
+| RC-06 | Backup/restore/rollback rehearsal and approved RPO/RTO | Recovery owner; Product Owner reviews rehearsal evidence and approves measured objectives | NOT CREATED | BLOCKED | — | — |
 | RC-07 | Scope and candidate creation authorization | Product Owner | NOT CREATED | BLOCKED | — | — |
 | RC-08 | Candidate source commit SHA and branch provenance | Engineering / repository evidence | NOT CREATED | NOT RUN | — | — |
 | RC-09 | Build workflow/run/attempt and toolchain record | Engineering / CI | NOT CREATED | NOT RUN | — | — |
@@ -20,12 +22,12 @@
 | RC-12 | Exact-candidate required CI and job results | CI workflow owners | NOT CREATED | NOT RUN | — | — |
 | RC-13 | Exact-candidate automated test results | Engineering / CI | NOT CREATED | NOT RUN | — | — |
 | RC-14 | Candidate configuration and secret-handling review | Authorized environment/security owners | NOT CREATED | NOT RUN | — | — |
-| RC-15 | Anonymous public-surface/privacy allowlist verification | Engineering + privacy reviewer | NOT CREATED | NOT RUN | — | — |
-| RC-16 | Default-OFF / Deeni Madaris invariant verification | Engineering + accountable reviewer | NOT CREATED | NOT RUN | — | — |
+| RC-15 | Anonymous public-surface/privacy allowlist verification | Engineering evidence + Product Owner review | NOT CREATED | NOT RUN | — | — |
+| RC-16 | Default-OFF / Deeni Madaris invariant verification | Engineering evidence + Product Owner review | NOT CREATED | NOT RUN | — | — |
 | RC-17 | Private synthetic-only functional smoke evidence | Authorized test operator | NOT CREATED | NOT RUN | — | — |
-| RC-18 | Candidate-specific independent security findings and retest | Independent security reviewer | NOT CREATED | BLOCKED | — | — |
-| RC-19 | Candidate-specific accessibility findings and retest | Qualified accessibility reviewer | NOT CREATED | BLOCKED | — | — |
-| RC-20 | Recovery/rollback reference tied to candidate | Recovery owner + independent verifier | NOT CREATED | BLOCKED | — | — |
+| RC-18 | Candidate-specific security findings and retest | Applicable security test evidence + Product Owner review | NOT CREATED | BLOCKED | — | — |
+| RC-19 | Candidate-specific accessibility findings and retest | Applicable manual accessibility evidence + Product Owner review | NOT CREATED | BLOCKED | — | — |
+| RC-20 | Recovery/rollback reference tied to candidate | Recovery owner evidence + Product Owner review | NOT CREATED | BLOCKED | — | — |
 | RC-21 | Operations, support, incident and monitoring readiness | Named human owners | NOT CREATED | BLOCKED | — | — |
 | RC-22 | Complete evidence index and limitations | Candidate owner / Product Owner | NOT CREATED | NOT ASSEMBLED | — | — |
 | RC-23 | Product Owner candidate acceptance for M3-11-08 submission | Product Owner | NOT CREATED | NOT DECIDED | — | — |
@@ -58,7 +60,7 @@ This addendum records the latest evidence state without treating pre-candidate e
 
 | ID | Updated status | Current evidence / limitation |
 |---|---|---|
-| RC-01 | BLOCKED | Owner internal review and DP-01–DP-06 dispositions recorded; qualified independent legal/privacy/safeguarding assessment and target-specific review absent. |
+| RC-01 | BLOCKED | Owner internal review and DP-01–DP-06 dispositions recorded; substantive evidence and unresolved target-specific facts still require Product Owner disposition. |
 | RC-02 | BLOCKED | Product Owner-led repository review closed for current development; independent candidate-specific security assessment absent. |
 | RC-03 | BLOCKED | Skip links, visible focus and selected automated checks exist; manual keyboard/screen-reader/assistive-technology and candidate-specific accessibility assessment absent. |
 | RC-04 | BLOCKED | M3-11-04 register records 0/9 written role acceptances; coverage/deputies not evidenced. |

@@ -357,7 +357,7 @@ final class PublicDirectoryQueryService
                 $label = $this->registryPublicLabel($presentation);
                 $section = $this->registryPublicSection($presentation);
                 $value = null;
-            } elseif (in_array($row->predicate, ['campus', 'delivery_site', 'programme', 'programme_offer'], true)) {
+            } elseif (in_array($row->predicate, ['campus', 'delivery_site', 'programme', 'programme_offer', 'programme_qualification'], true)) {
                 $isCatalogueClaim = true;
                 $validationSchema = [];
                 $presentation = [];
@@ -516,6 +516,19 @@ final class PublicDirectoryQueryService
             ->orderBy('entity_id')
             ->get(['entity_id', 'institution_entity_id', 'title', 'description', 'level', 'claim_version_id']);
         $programmeIds = $programmeRows->pluck('entity_id')->all();
+        $qualificationRows = $programmeIds === [] ? collect() : DB::table('programme_qualification_links as links')
+            ->join('directory_entities as awarding_bodies', 'awarding_bodies.id', '=', 'links.awarding_body_entity_id')
+            ->whereIn('links.programme_entity_id', $programmeIds)
+            ->where('links.status', 'active')
+            ->where('awarding_bodies.entity_type', 'awarding_body')
+            ->orderBy('links.programme_entity_id')
+            ->orderBy('links.qualification_entity_id')
+            ->get([
+                'links.programme_entity_id',
+                'links.qualification_entity_id',
+                'links.awarding_body_entity_id',
+                'links.claim_version_id',
+            ]);
         $offerRows = $programmeIds === [] ? collect() : DB::table('programme_offers')
             ->whereIn('programme_entity_id', $programmeIds)
             ->where('status', 'active')
@@ -624,9 +637,33 @@ final class PublicDirectoryQueryService
                 'institution_name' => $institutionProfile['name'],
                 'description' => $this->cataloguePublicText($row->description, 4000),
                 'level' => $this->cataloguePublicText($row->level, 80),
+                'qualifications' => [],
                 'offers' => [],
             ];
             $programmesByInstitution[$row->institution_entity_id][] = $programmeId;
+        }
+
+        foreach ($qualificationRows as $row) {
+            $programmeId = (string) $row->programme_entity_id;
+            $qualificationId = (string) $row->qualification_entity_id;
+            $claim = $publishedClaims[(string) $row->claim_version_id] ?? null;
+            if (($claim['predicate'] ?? null) !== 'programme_qualification' ||
+                is_array($claim['value'] ?? null) === false ||
+                ($claim['subject_entity_id'] ?? null) !== $programmeId ||
+                ($claim['value']['programme_entity_id'] ?? null) !== $programmeId ||
+                ($claim['value']['qualification_entity_id'] ?? null) !== $qualificationId ||
+                ($claim['value']['awarding_body_entity_id'] ?? null) !== (string) $row->awarding_body_entity_id ||
+                isset($programmeIndexes[$programmeId]) === false ||
+                ($profiles[$qualificationId]['type'] ?? null) !== 'qualification' ||
+                $this->catalogueRecordIsCurrent($claim['valid_from'] ?? null, $claim['valid_to'] ?? null) === false) {
+
+                continue;
+            }
+
+            $programmeIndexes[$programmeId]['qualifications'][] = [
+                'id' => $qualificationId,
+                'name' => $profiles[$qualificationId]['name'],
+            ];
         }
 
         foreach ($offerRows as $row) {
@@ -767,6 +804,41 @@ final class PublicDirectoryQueryService
                 $offer['delivery_location_name'] = $catalogueOffer['location'] ?? null;
             }
             unset($offer);
+        }
+
+        if (($entity['type'] ?? null) === 'institution') {
+            $programmes = $entity['catalogue']['programmes'] ?? [];
+            $offerFactsByProgramme = app(PublicProgrammeOfferFactsQueryService::class)
+                ->forProgrammes(array_column($programmes, 'id'));
+
+            foreach ($entity['catalogue']['programmes'] as &$programme) {
+                $catalogueOffers = collect($programme['offers'] ?? [])->keyBy('id');
+                $programme['published_offer_facts'] = [];
+
+                foreach ($offerFactsByProgramme[$programme['id']] ?? [] as $offer) {
+                    $catalogueOffer = $catalogueOffers->get($offer['id']);
+                    if ($catalogueOffer === null) {
+                        continue;
+                    }
+
+                    $programme['published_offer_facts'][] = [
+                        'admission_cycle' => $catalogueOffer['admission_cycle'],
+                        'location' => $catalogueOffer['location'],
+                        'location_entity_id' => $catalogueOffer['location_entity_id'],
+                        'location_type' => $catalogueOffer['location_type'],
+                        'facts' => $offer['facts'],
+                        'non_fee_facts' => array_values(array_filter(
+                            $offer['facts'],
+                            static fn (array $fact): bool => ($fact['category'] ?? null) !== 'fee'
+                        )),
+                        'fee_facts' => array_values(array_filter(
+                            $offer['facts'],
+                            static fn (array $fact): bool => ($fact['category'] ?? null) === 'fee'
+                        )),
+                    ];
+                }
+            }
+            unset($programme);
         }
 
         return $entity;

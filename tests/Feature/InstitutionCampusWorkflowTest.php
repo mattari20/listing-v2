@@ -276,6 +276,45 @@ final class InstitutionCampusWorkflowTest extends TestCase
         $response->assertHeader('X-Robots-Tag', 'noindex, nofollow');
     }
 
+    public function test_representative_can_open_localized_institution_workspace_and_submit_location_as_html_form(): void
+    {
+        $institution = $this->institution();
+        $this->campusDefinition();
+        $evidence = $this->evidence();
+        $representative = $this->user('campus-html-form@example.test');
+        $this->assign($representative, $institution);
+
+        $this->actingAs($representative, 'web')
+            ->get("/institutions/{$institution}/information?lang=ur")
+            ->assertOk()
+            ->assertSee('lang="ur" dir="rtl"', false)
+            ->assertSee('منظور شدہ کیمپسز')
+            ->assertSee('ادارتی جائزے کے لیے')
+            ->assertHeader('Cache-Control', 'max-age=0, no-store, private');
+
+        $response = $this->actingAs($representative, 'web')
+            ->post("/institutions/{$institution}/campuses?lang=ur", [
+                'label' => 'Synthetic HTML Campus',
+                'location_label' => 'Synthetic HTML District',
+                'definition_version' => 1,
+                'evidence_reference_ids_text' => $evidence,
+                'idempotency_key' => 'campus-html-form-one',
+                'valid_from' => '2026-11-21',
+            ])
+            ->assertRedirect(route('institutions.information', ['institution' => $institution, 'lang' => 'ur']))
+            ->assertSessionHas('status', __('workspace.location_submitted'));
+
+        $this->assertDatabaseHas('directory_entities', [
+            'entity_type' => 'campus',
+            'label' => 'Synthetic HTML Campus',
+        ]);
+        $this->assertDatabaseHas('editorial_review_cases', [
+            'status' => 'submitted',
+            'submitted_by_actor_id' => 'user:'.$representative->getKey(),
+        ]);
+        $this->assertDatabaseCount('publication_decisions', 0);
+    }
+
     private function institution(): string
     {
         $id = (string) str()->uuid();

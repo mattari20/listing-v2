@@ -188,7 +188,6 @@ Proceed only with repository-only verification and a non-human synthetic tableto
 
 **M3-10 remains IN PROGRESS. Pilot readiness remains NOT ACCEPTED. No live pilot is approved or underway. M3-11 remains separately gated and NOT AUTHORIZED.**
 
-
 ## 12. Technical workflow status update — 2026-11-17
 
 The earlier repository-verification statement that no authenticated university representative HTTP route existed is superseded by later, separately authorized and merged V2 implementation work.
@@ -201,3 +200,13 @@ The earlier repository-verification statement that no authenticated university r
 **Updated qualification:** the representative workflow now exists as an authenticated HTTP/API workflow in V2. No browser-facing UI, human usability acceptance, provisioned isolated environment, adjudication endpoint or publication endpoint is claimed. The proposal is still not approved to conduct. This technical change does not authorize participants, recruitment/contact/consent, human sessions, real data, source access, hosted activity, deployment, spend or public feature activation.
 
 The owner-selected Option B remains proposal preparation only. The existing research deferral remains binding. All qualified-review, accountable-human-ownership, recovery, acceptance and separate activity-authorization gates remain open.
+
+## 13. M10-01 technical-boundary reconciliation — 2026-11-30
+
+The earlier statements in sections 1, 3, 10 and 11 that the university-representative HTTP workflow or user-facing workspace is absent are superseded. The current V2 tree contains authenticated institution-scoped representative proposal and correction routes, an editorial-review workspace, and HTML form handling in addition to JSON endpoints. The representative path checks active verified identity, university category and scoped authorization; proposal values and evidence are validated through existing services; a correction follows an independent `changes_requested` review; idempotency and no-publication controls are present. Existing feature tests cover these boundaries, but the current execution environment has no PHP CLI, so they could not be rerun for this addendum.
+
+This resolves the technical-definition gap in the candidate boundary only. The proposed future workflow remains one V2 university institution-profile proposal/review/correction task using synthetic records. Campus, delivery-site and programme administration, adjudication, publication and public directory changes are outside that candidate. Although the representative task has institution/category/role checks and service validation, the application does not have a pilot-only gate that disables other institution workflows. If a future human activity is proposed, exact route/surface restriction must be verified in its separately approved environment before use. The existence of routes and forms does not approve participant use, provision an environment, satisfy M10-02/M10-04 prerequisites, or authorize human, hosted, real-data, source, production, publication or spend activity. Exact charter decisions remain pending in the [Owner Decision and Qualified Review Pack](M3-10_OWNER_DECISION_AND_QUALIFIED_REVIEW_PACK.md); no owner approval or pilot authorization is inferred.
+
+## 14. Product Owner acceptance — M10-01 bounded readiness charter — 2026-11-30
+
+The Product Owner accepted the bounded M10-01 charter for a 14-calendar-day readiness exercise: one synthetic university profile review/correction workflow, zero participants, local/synthetic CI only, with the accepted success, stop and exit criteria recorded in the Owner Decision Pack. This acceptance is only for the bounded readiness charter. It does not approve a human pilot or waive any other M3-10 gate. No hosted activity, human participation, real data, external-source activity or production activity is authorized. The application still has no pilot-specific surface gate; other institution workflows are not disabled or represented as disabled. No exercise outcome or test pass is claimed by this decision record.

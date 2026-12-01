@@ -17,6 +17,54 @@ final class PublicProgrammeOfferFactsQueryService
      */
     public function forProgramme(string $programmeEntityId): array
     {
+        return $this->forProgrammes([$programmeEntityId])[$programmeEntityId] ?? [];
+    }
+
+    /**
+     * Return currently publishable offer facts, grouped by already-public programme ID.
+     *
+     * @param  array<int, string>  $programmeEntityIds
+     * @return array<string, array<int, array<string, mixed>>>
+     */
+    public function forProgrammes(array $programmeEntityIds): array
+    {
+        return $this->queryForProgrammes($programmeEntityIds, false);
+    }
+
+    /**
+     * Internal workspace projection. Version IDs are returned only after the
+     * same publication, evidence, suppression and freshness checks as public data.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    public function forProgrammeForAdministration(string $programmeEntityId): array
+    {
+        return $this->queryForProgrammes([$programmeEntityId], true)[$programmeEntityId] ?? [];
+    }
+
+    /**
+     * @param  array<int, string>  $programmeEntityIds
+     * @return array<string, array<int, array<string, mixed>>>
+     */
+    public function forProgrammesForAdministration(array $programmeEntityIds): array
+    {
+        return $this->queryForProgrammes($programmeEntityIds, true);
+    }
+
+    /**
+     * @param  array<int, string>  $programmeEntityIds
+     * @return array<string, array<int, array<string, mixed>>>
+     */
+    private function queryForProgrammes(array $programmeEntityIds, bool $includeVersionIds): array
+    {
+        $programmeEntityIds = array_values(array_unique(array_filter(
+            $programmeEntityIds,
+            static fn ($programmeEntityId): bool => is_string($programmeEntityId) && $programmeEntityId !== ''
+        )));
+        if ($programmeEntityIds === []) {
+            return [];
+        }
+
         $rows = DB::table('programme_offer_fact_public_projections as projections')
             ->join('programme_offer_fact_publication_snapshots as snapshots', 'snapshots.id', '=', 'projections.publication_snapshot_id')
             ->join('programme_offer_fact_publication_decisions as publication_decisions', 'publication_decisions.id', '=', 'snapshots.publication_decision_id')
@@ -33,7 +81,7 @@ final class PublicProgrammeOfferFactsQueryService
             ->join('programme_catalogue_entries as programmes', 'programmes.entity_id', '=', 'offers.programme_entity_id')
             ->join('directory_entities as institutions', 'institutions.id', '=', 'programmes.institution_entity_id')
             ->join('directory_entities as locations', 'locations.id', '=', 'offers.delivery_location_entity_id')
-            ->where('offers.programme_entity_id', $programmeEntityId)
+            ->whereIn('offers.programme_entity_id', $programmeEntityIds)
             ->where('offers.status', 'active')
             ->where('programmes.status', 'active')
             ->whereIn('locations.entity_type', ['campus', 'delivery_site'])
@@ -79,10 +127,12 @@ final class PublicProgrammeOfferFactsQueryService
                     ->whereColumn('suppressions.publication_snapshot_id', 'snapshots.id')
                     ->where('suppressions.status', 'active');
             })
+            ->orderBy('offers.programme_entity_id')
             ->orderBy('offers.admission_cycle')
             ->orderBy('locations.label')
             ->orderBy('facts.fact_key')
             ->get([
+                'offers.programme_entity_id',
                 'offers.id as offer_id',
                 'offers.admission_cycle',
                 'locations.entity_type as delivery_location_type',
@@ -125,7 +175,7 @@ final class PublicProgrammeOfferFactsQueryService
             ])->groupBy('fact_version_id');
 
         $policy = new GovernancePolicy;
-        $offers = [];
+        $offersByProgramme = [];
         foreach ($rows as $row) {
             if ($row->valid_from !== null && $row->valid_from > now()->toDateString()) {
                 continue;
@@ -183,9 +233,10 @@ final class PublicProgrammeOfferFactsQueryService
                 continue;
             }
 
+            $programmeId = (string) $row->programme_entity_id;
             $offerId = (string) $row->offer_id;
-            if (! isset($offers[$offerId])) {
-                $offers[$offerId] = [
+            if (! isset($offersByProgramme[$programmeId][$offerId])) {
+                $offersByProgramme[$programmeId][$offerId] = [
                     'id' => $offerId,
                     'admission_cycle' => (string) $row->admission_cycle,
                     'delivery_location' => $row->delivery_location_type === 'campus' ? 'Campus' : 'Delivery site',
@@ -194,7 +245,7 @@ final class PublicProgrammeOfferFactsQueryService
                 ];
             }
             $value = $row->value === null ? null : json_decode((string) $row->value, true, 512, JSON_THROW_ON_ERROR);
-            $offers[$offerId]['facts'][] = [
+            $fact = [
                 'key' => (string) $row->fact_key,
                 'label' => ucwords(str_replace('_', ' ', (string) $row->fact_key)),
                 'category' => (string) $row->category,
@@ -204,8 +255,17 @@ final class PublicProgrammeOfferFactsQueryService
                 'valid_from' => $row->valid_from,
                 'valid_to' => $row->valid_to,
             ];
+            if ($includeVersionIds) {
+                $fact['fact_version_id'] = (string) $row->fact_version_id;
+            }
+            $offersByProgramme[$programmeId][$offerId]['facts'][] = $fact;
         }
 
-        return array_values($offers);
+        foreach ($offersByProgramme as &$offers) {
+            $offers = array_values($offers);
+        }
+        unset($offers);
+
+        return $offersByProgramme;
     }
 }
