@@ -55,6 +55,246 @@ final class AdministrationWorkspaceTest extends TestCase
         $response->assertHeader('X-Robots-Tag', 'noindex, nofollow');
     }
 
+    public function test_workspace_navigation_is_scoped_and_localized_for_urdu_rtl(): void
+    {
+        $institution = $this->institution();
+        $outsideInstitution = $this->institution();
+        $institutionLabel = DB::table('directory_entities')->where('id', $institution)->value('label');
+        $outsideInstitutionLabel = DB::table('directory_entities')->where('id', $outsideInstitution)->value('label');
+        $representative = $this->user('navigation-representative@example.test');
+        $this->assign($representative, 'institution_representative', $institution);
+
+        $this->actingAs($representative)
+            ->get('/workspace')
+            ->assertOk()
+            ->assertSee(route('institutions.information', ['institution' => $institution, 'lang' => 'en']))
+            ->assertSee((string) $institutionLabel)
+            ->assertDontSee((string) $outsideInstitutionLabel);
+
+        $this->actingAs($representative)
+            ->get('/workspace?lang=ur')
+            ->assertOk()
+            ->assertSee('lang="ur" dir="rtl"', false)
+            ->assertSee('میرے ادارے')
+            ->assertSee('میری جمع کردہ تجاویز');
+    }
+
+    public function test_institution_history_is_chronological_scoped_filterable_and_localized(): void
+    {
+        $institution = $this->institution();
+        $outsideInstitution = $this->institution();
+        $representative = $this->user('history-representative@example.test');
+        $this->assign($representative, 'institution_representative', $institution);
+        $first = $this->case($institution, $representative);
+        $outside = $this->case($outsideInstitution, $representative);
+        $now = now();
+
+        foreach ([
+            [$institution, $first, 'first_history_marker', $now->copy()->subMinute()],
+            [$institution, $first, 'latest_history_marker', $now],
+            [$outsideInstitution, $outside, 'outside_history_marker', $now],
+        ] as [$scope, $case, $eventType, $occurredAt]) {
+            DB::table('directory_status_history')->insert([
+                'id' => (string) str()->uuid(),
+                'entity_id' => $scope,
+                'claim_version_id' => $case['claim_version_id'],
+                'editorial_review_case_id' => $case['id'],
+                'event_type' => $eventType,
+                'previous_status' => null,
+                'new_status' => 'submitted',
+                'actor_id' => 'synthetic-history-actor',
+                'actor_class' => 'human',
+                'reason_code' => 'synthetic_history',
+                'idempotency_key' => 'history-workspace-'.str()->uuid(),
+                'fingerprint' => hash('sha256', $eventType),
+                'metadata' => json_encode(['private_history_context' => 'must-not-render'], JSON_THROW_ON_ERROR),
+                'occurred_at' => $occurredAt,
+                'created_at' => $occurredAt,
+                'updated_at' => $occurredAt,
+            ]);
+        }
+
+        $this->actingAs($representative)
+            ->get('/institutions/'.$institution.'?lang=en')
+            ->assertOk()
+            ->assertSeeInOrder(['latest history marker', 'first history marker'])
+            ->assertDontSee('outside history marker')
+            ->assertDontSee('must-not-render')
+            ->assertSee('Administrative history');
+
+        $this->actingAs($representative)
+            ->get('/institutions/'.$institution.'?lang=ur&history_type=publication')
+            ->assertOk()
+            ->assertSee('lang="ur" dir="rtl"', false)
+            ->assertSee('اس فلٹر کے مطابق کوئی تاریخ موجود نہیں۔')
+            ->assertDontSee('latest history marker');
+    }
+
+    public function test_institution_history_includes_scoped_adjudication_and_publication_suppression_rationale(): void
+    {
+        $institution = $this->institution();
+        $representative = $this->user('history-decisions-representative@example.test');
+        $this->assign($representative, 'institution_representative', $institution);
+        $case = $this->case($institution, $representative);
+        $now = now();
+        $adjudicationCaseId = (string) str()->uuid();
+        $adjudicationDecisionId = (string) str()->uuid();
+        DB::table('adjudication_cases')->insert([
+            'id' => $adjudicationCaseId,
+            'claim_version_id' => $case['claim_version_id'],
+            'status' => 'decided',
+            'opened_by_actor_id' => 'synthetic-adjudicator',
+            'case_kind' => 'initial',
+            'parent_case_id' => null,
+            'idempotency_key' => 'history-adjudication-case-'.str()->uuid(),
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+        DB::table('adjudication_decisions')->insert([
+            'id' => $adjudicationDecisionId,
+            'adjudication_case_id' => $adjudicationCaseId,
+            'outcome' => 'accepted',
+            'actor_id' => 'synthetic-adjudicator',
+            'actor_class' => 'human',
+            'rationale_code' => 'synthetic_decision_reason',
+            'rationale' => 'Synthetic decision context visible to this scoped representative.',
+            'policy_version' => 'synthetic-policy-v1',
+            'decided_at' => $now,
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+        DB::table('editorial_review_cases')->where('id', $case['id'])->update([
+            'adjudication_case_id' => $adjudicationCaseId,
+            'adjudication_decision_id' => $adjudicationDecisionId,
+        ]);
+        $publicationDecisionId = (string) str()->uuid();
+        DB::table('publication_decisions')->insert([
+            'id' => $publicationDecisionId,
+            'claim_version_id' => $case['claim_version_id'],
+            'decision' => 'approved',
+            'surface' => 'directory',
+            'audience' => 'anonymous',
+            'actor_id' => 'synthetic-publisher',
+            'actor_class' => 'human',
+            'adjudication_decision_id' => $adjudicationDecisionId,
+            'policy_version' => 'synthetic-policy-v1',
+            'idempotency_key' => 'history-publication-decision-'.str()->uuid(),
+            'reason_code' => 'synthetic_publication_reason',
+            'decided_at' => $now,
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+        $snapshotId = (string) str()->uuid();
+        DB::table('publication_snapshots')->insert([
+            'id' => $snapshotId,
+            'publication_decision_id' => $publicationDecisionId,
+            'claim_version_id' => $case['claim_version_id'],
+            'snapshot_version' => 1,
+            'payload' => json_encode(['synthetic' => true], JSON_THROW_ON_ERROR),
+            'payload_digest' => hash('sha256', 'synthetic-history-snapshot'),
+            'surface' => 'directory',
+            'audience' => 'anonymous',
+            'status' => 'published',
+            'created_at' => $now,
+        ]);
+        DB::table('publication_suppressions')->insert([
+            'id' => (string) str()->uuid(),
+            'publication_snapshot_id' => $snapshotId,
+            'reason_code' => 'synthetic_suppression_reason',
+            'rationale' => 'Synthetic suppression context visible to this scoped representative.',
+            'actor_id' => 'synthetic-suppressor',
+            'actor_class' => 'human',
+            'status' => 'active',
+            'suppressed_at' => $now,
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+
+        $this->actingAs($representative)
+            ->get('/institutions/'.$institution.'?lang=en')
+            ->assertOk()
+            ->assertSee('adjudication decided')
+            ->assertSee('Synthetic decision context visible to this scoped representative.')
+            ->assertSee('publication suppressed')
+            ->assertSee('Synthetic suppression context visible to this scoped representative.');
+    }
+
+    public function test_reviewer_does_not_receive_representative_institution_navigation(): void
+    {
+        $institution = $this->institution();
+        $reviewer = $this->user('navigation-reviewer@example.test');
+        $this->assign($reviewer, 'data_reviewer', $institution);
+
+        $this->actingAs($reviewer)
+            ->get('/workspace')
+            ->assertOk()
+            ->assertDontSee('id="institutions"', false)
+            ->assertSee('id="review-queue"', false)
+            ->assertDontSee(route('institutions.information', ['institution' => $institution, 'lang' => 'en']));
+    }
+
+    public function test_staffing_workspace_separates_role_capabilities_from_the_users_scoped_assignments(): void
+    {
+        $institution = $this->institution();
+        $representative = $this->user('staffing-representative@example.test');
+        $otherRepresentative = $this->user('staffing-other@example.test');
+        $this->assign($representative, 'institution_representative', $institution);
+        $this->assign($otherRepresentative, 'institution_representative', $institution);
+
+        $this->actingAs($representative)
+            ->get('/workspace?lang=en')
+            ->assertOk()
+            ->assertSee('Roles and staffing')
+            ->assertSee('Correct institution claims')
+            ->assertSee('My role assignments')
+            ->assertSee('Institution representative')
+            ->assertSee((string) DB::table('directory_entities')->where('id', $institution)->value('label'))
+            ->assertDontSee('staffing-other@example.test')
+            ->assertDontSee('Staff assignment roster');
+
+        $this->actingAs($representative)
+            ->get('/workspace?lang=ur')
+            ->assertOk()
+            ->assertSee('lang="ur" dir="rtl"', false)
+            ->assertSee('کردار اور عملہ');
+    }
+
+    public function test_global_role_administrator_can_view_staff_roster_but_scoped_users_cannot(): void
+    {
+        $institution = $this->institution();
+        $representative = $this->user('staff-roster-representative@example.test');
+        $this->assign($representative, 'institution_representative', $institution);
+        $admin = $this->user('staff-roster-admin@example.test');
+        RoleAssignment::query()->create([
+            'user_id' => $admin->getKey(),
+            'role' => 'administrator',
+            'scope_type' => null,
+            'scope_id' => null,
+        ]);
+
+        $this->actingAs($representative)
+            ->get('/workspace')
+            ->assertOk()
+            ->assertDontSee('Staff assignment roster')
+            ->assertDontSee('staff-roster-admin@example.test');
+
+        $this->actingAs($admin)
+            ->get('/workspace?lang=en')
+            ->assertOk()
+            ->assertSee('Staff assignment roster')
+            ->assertSee('staff-roster-representative@example.test')
+            ->assertSee('staff-roster-admin@example.test');
+
+        $scopedAdministrator = $this->user('staff-roster-scoped-admin@example.test');
+        RoleAssignment::query()->create([
+            'user_id' => $scopedAdministrator->getKey(),
+            'role' => 'administrator',
+            'scope_type' => 'user',
+            'scope_id' => (string) $scopedAdministrator->getKey(),
+        ]);
+        $this->actingAs($scopedAdministrator)->get('/workspace')->assertForbidden();
+    }
+
     public function test_reviewer_queue_is_limited_to_assigned_scope_and_excludes_self_submitted_cases(): void
     {
         $institution = $this->institution();
@@ -71,6 +311,54 @@ final class AdministrationWorkspaceTest extends TestCase
         $response->assertSee($reviewable['id']);
         $response->assertDontSee($selfSubmitted['id']);
         $response->assertDontSee($outsideScope['id']);
+    }
+
+    public function test_reviewer_can_complete_a_case_and_land_on_its_read_only_history(): void
+    {
+        $institution = $this->institution();
+        $reviewer = $this->user('integration-reviewer@example.test');
+        $submitter = $this->user('integration-submitter@example.test');
+        $this->assign($reviewer, 'data_reviewer', $institution);
+        $case = $this->case($institution, $submitter);
+        $caseUrl = route('institutions.editorial-cases.show', [
+            'institution' => $institution,
+            'case' => $case['id'],
+            'lang' => 'en',
+        ]);
+
+        $this->actingAs($reviewer)
+            ->get('/workspace?lang=en')
+            ->assertOk()
+            ->assertSee($caseUrl);
+        $this->get($caseUrl)->assertOk()->assertSee('Start review');
+
+        $startUrl = route('institutions.editorial-cases.review.start', [
+            'institution' => $institution,
+            'case' => $case['id'],
+            'lang' => 'en',
+        ]);
+        $this->post($startUrl, ['idempotency_key' => 'integration-review-start'])
+            ->assertRedirect($caseUrl);
+        $this->get($caseUrl)->assertOk()->assertSee('in review');
+
+        $completeUrl = route('institutions.editorial-cases.review.complete', [
+            'institution' => $institution,
+            'case' => $case['id'],
+            'lang' => 'en',
+        ]);
+        $this->patch($completeUrl, [
+            'outcome' => 'ready_for_adjudication',
+            'reason_code' => 'synthetic_review_complete',
+            'rationale' => 'Synthetic reviewer rationale for end to end integration.',
+            'idempotency_key' => 'integration-review-complete',
+        ])->assertRedirect($caseUrl);
+
+        $this->get($caseUrl)
+            ->assertOk()
+            ->assertSee('ready for adjudication')
+            ->assertSee('recorded outcome')
+            ->assertSee('review completed')
+            ->assertSee('Synthetic reviewer rationale for end to end integration.');
     }
 
     public function test_reviewer_queue_excludes_cases_where_reviewer_registered_linked_evidence(): void
@@ -260,6 +548,73 @@ final class AdministrationWorkspaceTest extends TestCase
             ->assertHeader('X-Robots-Tag', 'noindex, nofollow');
     }
 
+    public function test_representative_workspace_lists_only_scoped_submission_evidence_without_private_provenance(): void
+    {
+        $institution = $this->institution();
+        $outsideInstitution = $this->institution();
+        $representative = $this->user('evidence-workspace-representative@example.test');
+        $this->assign($representative, 'institution_representative', $institution);
+        $case = $this->case($institution, $representative);
+        $outsideCase = $this->case($outsideInstitution, $representative);
+        $now = now();
+        $evidenceIds = [];
+
+        foreach ([$case, $outsideCase] as $index => $submission) {
+            $authorizationId = (string) str()->uuid();
+            $evidenceId = (string) str()->uuid();
+            $evidenceIds[] = $evidenceId;
+            DB::table('source_authorizations')->insert([
+                'id' => $authorizationId,
+                'source_family_id' => 'synthetic-evidence-workspace',
+                'status' => 'approved_for_defined_purpose_and_method',
+                'permitted_purposes' => json_encode(['private-purpose-not-displayed'], JSON_THROW_ON_ERROR),
+                'permitted_methods' => json_encode(['private-method-not-displayed'], JSON_THROW_ON_ERROR),
+                'territories' => json_encode(['synthetic'], JSON_THROW_ON_ERROR),
+                'permitted_scopes' => json_encode(['private-scope-not-displayed' => true], JSON_THROW_ON_ERROR),
+                'valid_from' => $now->copy()->subDay(),
+                'valid_to' => $now->copy()->addDay(),
+                'revoked_at' => null,
+                'revocation_reason' => 'private-reason-not-displayed',
+                'created_at' => $now,
+                'updated_at' => $now,
+            ]);
+            DB::table('evidence_references')->insert([
+                'id' => $evidenceId,
+                'source_authorization_id' => $authorizationId,
+                'reference_kind' => 'synthetic_workspace_kind_'.$index,
+                'source_type' => 'synthetic',
+                'integrity_digest' => 'sha256-private-workspace-evidence-'.$index,
+                'status' => 'eligible_for_review',
+                'content_included' => false,
+                'observed_at' => $now,
+                'recorded_at' => $now,
+                'created_at' => $now,
+                'updated_at' => $now,
+            ]);
+            DB::table('claim_evidence_links')->insert([
+                'id' => (string) str()->uuid(),
+                'claim_version_id' => $submission['claim_version_id'],
+                'evidence_reference_id' => $evidenceId,
+                'relationship_type' => 'supports',
+                'created_at' => $now,
+                'updated_at' => $now,
+            ]);
+        }
+
+        $this->actingAs($representative)
+            ->get('/workspace?lang=en')
+            ->assertOk()
+            ->assertSee($evidenceIds[0])
+            ->assertSee('synthetic_workspace_kind_0')
+            ->assertSee('requires workflow validation')
+            ->assertDontSee($evidenceIds[1])
+            ->assertDontSee('sha256-private-workspace-evidence')
+            ->assertDontSee('private-purpose-not-displayed')
+            ->assertDontSee('private-method-not-displayed')
+            ->assertDontSee('private-scope-not-displayed')
+            ->assertDontSee('private-reason-not-displayed');
+    }
+
     public function test_reviewer_evidence_authorization_states_are_explicit_and_private_metadata_stays_hidden(): void
     {
         $institution = $this->institution();
@@ -407,6 +762,110 @@ final class AdministrationWorkspaceTest extends TestCase
             ->assertNotFound();
     }
 
+    public function test_evidence_contributor_cannot_review_a_successor_version_from_the_same_correction_chain(): void
+    {
+        $institution = $this->institution();
+        $reviewer = $this->user('lineage-evidence-reviewer@example.test');
+        $submitter = $this->user('lineage-evidence-submitter@example.test');
+        $this->assign($reviewer, 'data_reviewer', $institution);
+        $previousCase = $this->case($institution, $submitter);
+        $now = now();
+        $authorizationId = (string) str()->uuid();
+        $evidenceId = (string) str()->uuid();
+        DB::table('source_authorizations')->insert([
+            'id' => $authorizationId,
+            'source_family_id' => 'synthetic-lineage-source',
+            'status' => 'approved_for_defined_purpose_and_method',
+            'permitted_purposes' => json_encode(['synthetic_test_only'], JSON_THROW_ON_ERROR),
+            'permitted_methods' => json_encode(['fixture_reference'], JSON_THROW_ON_ERROR),
+            'territories' => json_encode(['synthetic'], JSON_THROW_ON_ERROR),
+            'permitted_scopes' => json_encode(['processing' => true], JSON_THROW_ON_ERROR),
+            'valid_from' => $now->copy()->subDay(),
+            'valid_to' => $now->copy()->addDay(),
+            'revoked_at' => null,
+            'revocation_reason' => null,
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+        DB::table('evidence_references')->insert([
+            'id' => $evidenceId,
+            'source_authorization_id' => $authorizationId,
+            'reference_kind' => 'synthetic_lineage_reference',
+            'source_type' => 'synthetic',
+            'integrity_digest' => null,
+            'status' => 'eligible_for_review',
+            'content_included' => false,
+            'observed_at' => $now,
+            'recorded_at' => $now,
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+        DB::table('claim_evidence_links')->insert([
+            'id' => (string) str()->uuid(),
+            'claim_version_id' => $previousCase['claim_version_id'],
+            'evidence_reference_id' => $evidenceId,
+            'relationship_type' => 'supports',
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+        DB::table('audit_events')->insert([
+            'id' => (string) str()->uuid(),
+            'actor_class' => 'human',
+            'action' => 'evidence_reference_registered',
+            'target_type' => 'evidence_reference',
+            'target_id' => $evidenceId,
+            'reason_code' => 'synthetic_fixture',
+            'occurred_at' => $now,
+            'metadata' => json_encode(['actor_id' => 'user:'.$reviewer->getKey()], JSON_THROW_ON_ERROR),
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+
+        $claimId = (string) DB::table('claim_versions')
+            ->where('id', $previousCase['claim_version_id'])
+            ->value('claim_id');
+        $successorVersionId = (string) str()->uuid();
+        DB::table('claim_versions')->insert([
+            'id' => $successorVersionId,
+            'claim_id' => $claimId,
+            'version_number' => 2,
+            'value' => json_encode('Synthetic successor value', JSON_THROW_ON_ERROR),
+            'valid_from' => null,
+            'valid_to' => null,
+            'recorded_at' => $now,
+            'disposition' => 'proposed',
+            'supersedes_version_id' => $previousCase['claim_version_id'],
+            'correction_reason' => 'synthetic_correction',
+            'field_definition_version_id' => null,
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+        $successorCaseId = (string) str()->uuid();
+        DB::table('editorial_review_cases')->insert([
+            'id' => $successorCaseId,
+            'entity_id' => $institution,
+            'claim_version_id' => $successorVersionId,
+            'status' => 'submitted',
+            'submitted_by_actor_id' => 'user:'.$submitter->getKey(),
+            'reviewer_actor_id' => null,
+            'adjudication_case_id' => null,
+            'adjudication_decision_id' => null,
+            'publication_decision_id' => null,
+            'idempotency_key' => 'lineage-successor-'.str()->uuid(),
+            'fingerprint' => hash('sha256', $successorCaseId),
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+
+        $this->actingAs($reviewer)
+            ->get('/institutions/'.$institution.'/editorial-cases/'.$successorCaseId)
+            ->assertNotFound();
+        $this->actingAs($reviewer)
+            ->get('/workspace')
+            ->assertOk()
+            ->assertDontSee($successorCaseId);
+    }
+
     public function test_case_detail_displays_immutable_correction_version_history(): void
     {
         $institution = $this->institution();
@@ -415,6 +874,44 @@ final class AdministrationWorkspaceTest extends TestCase
         $this->assign($reviewer, 'data_reviewer', $institution);
         $original = $this->case($institution, $submitter);
         $now = now();
+        $authorizationId = (string) str()->uuid();
+        $priorEvidenceId = (string) str()->uuid();
+        DB::table('source_authorizations')->insert([
+            'id' => $authorizationId,
+            'source_family_id' => 'synthetic-correction-history',
+            'status' => 'approved_for_defined_purpose_and_method',
+            'permitted_purposes' => json_encode(['synthetic_test_only'], JSON_THROW_ON_ERROR),
+            'permitted_methods' => json_encode(['fixture_reference'], JSON_THROW_ON_ERROR),
+            'territories' => json_encode(['synthetic'], JSON_THROW_ON_ERROR),
+            'permitted_scopes' => json_encode(['processing' => true]),
+            'valid_from' => $now->copy()->subDay(),
+            'valid_to' => $now->copy()->addDay(),
+            'revoked_at' => null,
+            'revocation_reason' => null,
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+        DB::table('evidence_references')->insert([
+            'id' => $priorEvidenceId,
+            'source_authorization_id' => $authorizationId,
+            'reference_kind' => 'synthetic_prior_version',
+            'source_type' => 'synthetic',
+            'integrity_digest' => 'sha256:private-prior-version',
+            'status' => 'eligible_for_review',
+            'content_included' => false,
+            'observed_at' => $now,
+            'recorded_at' => $now,
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+        DB::table('claim_evidence_links')->insert([
+            'id' => (string) str()->uuid(),
+            'claim_version_id' => $original['claim_version_id'],
+            'evidence_reference_id' => $priorEvidenceId,
+            'relationship_type' => 'supports',
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
         DB::table('editorial_review_cases')->where('id', $original['id'])->update(['status' => 'superseded']);
 
         DB::table('directory_status_history')->insert([
@@ -477,10 +974,13 @@ final class AdministrationWorkspaceTest extends TestCase
             ->assertOk()
             ->assertSee('Correction history')
             ->assertSee('Version 1')
+            ->assertSee($priorEvidenceId)
+            ->assertSee('synthetic_prior_version')
             ->assertSee('superseded')
             ->assertSee('synthetic_correction_required')
             ->assertSee('synthetic_value_correction')
             ->assertDontSee('private correction rationale must not be shown')
+            ->assertDontSee('sha256:private-prior-version')
             ->assertSee('Synthetic corrected workspace value');
     }
 

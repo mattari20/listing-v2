@@ -65,7 +65,7 @@ No changes are to be made in hPanel while collecting these facts.
 - Dedicated V2 database created: **OBSERVED**.
 - Host and port recorded: **OBSERVED**.
 - PDO MySQL enabled: **OBSERVED**.
-- Exact PHP version: **NOT FULLY CONFIRMED**.
+- Exact PHP version: **CONFIRMED as PHP 8.5.12** by the owner-provided PHP Info screenshot; no current runtime recheck was performed.
 - Hosted Laravel-to-MySQL connection: **NOT TESTED**.
 - Full hosting/runtime isolation: **NOT VERIFIED**.
 - Provisioning/deployment/migration: **NOT PERFORMED OR AUTHORIZED**.

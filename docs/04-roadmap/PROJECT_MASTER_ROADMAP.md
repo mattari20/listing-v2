@@ -7,7 +7,7 @@ All milestones are planned outcomes. Step-level scope and acceptance criteria ar
 | M0 | Independent repository, documentation, governance and delivery controls | Accepted — PR #4 closeout |
 | M1 | Student requirements, provider discovery, data rights and open-source research | **Accepted and Closed — M1-S01 through M1-S10 accepted; 100%; primary research deferred** |
 | M2 | Architecture, domain model, technology evaluation, security and data design | **Accepted and Closed — 100%** |
-| M3 | Mobilization, bounded V2 implementation, verification and controlled release governance | M3-00–M3-10 bounded planning/implementation/readiness work recorded; M3-12 repository verification A01–A09 closed; final M3 acceptance exercise F01–F06 active; M3-11 production readiness BLOCKED / NOT ACCEPTED pending qualified human gates, accepted operations, V2 isolation/recovery evidence and exact release approval |
+| M3 | Mobilization, bounded V2 implementation, verification and controlled release governance | **CLOSED / ACCEPTED 2026-12-01** against the Owner-approved bounded repository/synthetic/documentation target. The Owner accepts available evidence with dynamic PHP test/runtime limitations explicitly documented in M3 final acceptance reconciliation. Real-data validation, hosted/human/production activity and M3-11 remain deferred/conditional; no such authority is implied |
 | M4 | Institution, campus and programme management | Planned |
 | M5 | Nearby discovery, search, filters and maps | Planned |
 | M6 | Institution profiles and verified information presentation | Planned |
@@ -58,6 +58,8 @@ M2-S00 is complete at 100% task completion. PR [#85](https://github.com/mattari2
 
 The [M3 Master Step Plan](M3_MASTER_STEP_PLAN.md) is the authoritative detailed sequence and supersedes the earlier high-level M3-M12 outline in this file where the two differ. The superseded outline is historical context, not a parallel active roadmap. M0, M1 and M2 are accepted and closed; M3-00 is the current documentation/planning step.
 
+**Cross-project review authority (2026-11-28):** The Product Owner alone reviews and accepts all project work and deliverables. Second-party/independent review, external assurance, third-party verification and external approval are not project acceptance requirements. This does not waive substantive evidence, security, privacy, legal, safeguarding, accessibility, testing or risk requirements, nor does it mark missing technical or operational verification complete. See [M3 Product Owner Review Model and 2026-11-28 governance amendment](M3_PRODUCT_OWNER_ONLY_REVIEW_MODEL_DECISION_2026-11-25.md).
+
 | Step | Name | Weight | Status |
 |---|---|---:|---|
 | M3-00 | Mobilization and Decision Closure | 5% | Accepted and closed; approved deferrals retained |
@@ -70,7 +72,7 @@ The [M3 Master Step Plan](M3_MASTER_STEP_PLAN.md) is the authoritative detailed 
 | M3-07 | AI Data-Agent | 10% | I1-I8-A bounded synthetic/local/CI packages delivered, exact-head validated and merged; live source/model activation remains blocked by G2-G9 |
 | M3-08 | Identity, Reviews and Security | 10% | A/B/C/D bounded synthetic/local/CI foundations delivered in PRs #232 and #234; independent release reviews remain open; reviews post-launch only |
 | M3-09 | Quality and Operational Hardening | 8% | Complete for authorized synthetic-only local/CI scope; production/independent gates remain open |
-| M3-10 | Pilot and Launch Readiness | 7% | Readiness framework and authorized synthetic/documentation work delivered; pilot readiness NOT ACCEPTED pending owner charter, qualified reviews and accepted human operations; no pilot/go-no-go |
+| M3-10 | Pilot and Launch Readiness | 7% | Bounded synthetic M3 closure evidence accepted with documented runtime limitations; broader human/hosted pilot readiness NOT ACCEPTED; no pilot/go/no-go |
 | M3-11 | Controlled Production Launch | 6% | Conditional; separate production/launch approval |
 
 Weights total 100%. They are planning allocations, not authorization to spend, access sources, use production, deploy or launch.
@@ -165,3 +167,8 @@ The opening M3 row above is now reconciled to the authoritative `M3_MASTER_STEP_
 ## Final M3 acceptance and closure recommendation — 2026-11-20
 
 The F01–F06 final acceptance exercise is complete. M3-12 A01–A09 is closed for repository-level verification only. M3-11 remains BLOCKED / NOT ACCEPTED; M3-10 pilot readiness remains NOT ACCEPTED. The overall M3 milestone remains OPEN / PARTIALLY COMPLETE — NOT CLOSED. Close the acceptance exercise, not the overall M3 milestone. See `M3_FINAL_ACCEPTANCE_F06_FINAL_REPORT_AND_CLOSURE_RECOMMENDATION_2026-11-20.md`.
+
+
+## Final M3 bounded acceptance - Product Owner decision - 2026-12-01
+
+The Product Owner accepted bounded M3 against repository implementation, synthetic/local verification, documentation and Owner acceptance, with the current runtime verification limitations recorded in M3_FINAL_ACCEPTANCE_RECONCILIATION_2026-11-21.md. M3 is CLOSED / ACCEPTED for this bounded target. This does not state that unexecuted PHP tests passed. Runtime workflow verification and real-data/source validation are deferred to future milestones. No production, hosted, human-participant, live-source or M3-11 activity is authorized by this milestone closure.

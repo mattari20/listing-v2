@@ -112,6 +112,38 @@ final class UniversityRepresentativeWorkflowTest extends TestCase
         $this->assertSame(0, DB::table('public_projections')->count());
     }
 
+    public function test_representative_html_form_parses_registry_and_json_values_then_redirects_with_feedback(): void
+    {
+        [$institution, $evidence] = $this->fixture();
+        $representative = $this->user('html-submitter@example.test');
+        $this->assign($representative, 'institution_representative', $institution);
+
+        $this->actingAs($representative, 'web')
+            ->post("/institutions/{$institution}/claims?lang=ur", [
+                'registry_selection' => json_encode([
+                    'field_key' => 'institution_display_name',
+                    'definition_version' => 1,
+                ], JSON_THROW_ON_ERROR),
+                'value_json' => json_encode('Synthetic University HTML Form', JSON_THROW_ON_ERROR),
+                'evidence_reference_ids_text' => $evidence,
+                'idempotency_key' => 'html-proposal-one',
+                'valid_from' => '2026-11-17',
+            ])
+            ->assertRedirect(route('institutions.information', ['institution' => $institution, 'lang' => 'ur']))
+            ->assertSessionHas('status', __('workspace.proposal_submitted'));
+
+        $this->assertDatabaseHas('claims', [
+            'subject_entity_id' => $institution,
+            'predicate' => 'institution_display_name',
+        ]);
+        $this->assertDatabaseHas('claim_versions', [
+            'value' => json_encode('Synthetic University HTML Form', JSON_THROW_ON_ERROR),
+            'disposition' => 'proposed',
+        ]);
+        $this->assertDatabaseCount('publication_decisions', 0);
+        $this->assertDatabaseCount('public_projections', 0);
+    }
+
     public function test_representative_is_limited_to_exact_institution_scope_and_university_category(): void
     {
         [$institution, $evidence] = $this->fixture();
@@ -254,6 +286,59 @@ final class UniversityRepresentativeWorkflowTest extends TestCase
         ]);
         $this->assertSame(0, DB::table('publication_decisions')->count());
         $this->assertSame(0, DB::table('public_projections')->count());
+    }
+
+    public function test_reviewer_html_forms_reuse_assigned_review_workflow_and_show_localized_feedback(): void
+    {
+        [$institution, $evidence] = $this->fixture();
+        $submitter = $this->user('html-review-submit@example.test');
+        $this->assign($submitter, 'institution_representative', $institution);
+        $submitted = $this->actingAs($submitter, 'web')
+            ->postJson("/institutions/{$institution}/claims", $this->proposalPayload($evidence))
+            ->assertCreated();
+        $case = $submitted->json('editorial_review_case_id');
+
+        $reviewer = $this->user('html-reviewer@example.test');
+        $this->assign($reviewer, 'data_reviewer', $institution);
+        $this->actingAs($reviewer, 'web')
+            ->get("/institutions/{$institution}/editorial-cases/{$case}?lang=ur")
+            ->assertOk()
+            ->assertSee('lang="ur" dir="rtl"', false)
+            ->assertSee('جائزہ شروع کریں')
+            ->assertSee('name="idempotency_key"', false);
+
+        $this->actingAs($reviewer, 'web')
+            ->post("/institutions/{$institution}/editorial-cases/{$case}/review?lang=ur", [
+                'idempotency_key' => 'html-review-start',
+            ])
+            ->assertRedirect(route('institutions.editorial-cases.show', [
+                'institution' => $institution,
+                'case' => $case,
+                'lang' => 'ur',
+            ]))
+            ->assertSessionHas('status', __('workspace.review_started'));
+
+        $this->actingAs($reviewer, 'web')
+            ->patch("/institutions/{$institution}/editorial-cases/{$case}/review?lang=ur", [
+                'outcome' => 'ready_for_adjudication',
+                'reason_code' => 'synthetic_html_review',
+                'rationale' => 'Independent synthetic HTML review completed.',
+                'idempotency_key' => 'html-review-complete',
+            ])
+            ->assertRedirect(route('institutions.editorial-cases.show', [
+                'institution' => $institution,
+                'case' => $case,
+                'lang' => 'ur',
+            ]))
+            ->assertSessionHas('status', __('workspace.review_completed'));
+
+        $this->assertDatabaseHas('editorial_review_cases', [
+            'id' => $case,
+            'status' => 'ready_for_adjudication',
+            'reviewer_actor_id' => 'user:'.$reviewer->getKey(),
+        ]);
+        $this->assertDatabaseCount('publication_decisions', 0);
+        $this->assertDatabaseCount('public_projections', 0);
     }
 
     public function test_reviewer_scope_and_case_entity_are_both_enforced(): void

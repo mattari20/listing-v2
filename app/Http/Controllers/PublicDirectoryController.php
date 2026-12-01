@@ -169,6 +169,7 @@ final class PublicDirectoryController extends Controller
             'profiles' => $profiles,
             'seo' => $seoMetadata->forComparison(),
             'rows' => $comparisonData['rows'],
+            'sections' => $comparisonData['sections'],
             'shortlistLimit' => (int) config('directory.shortlist_limit', 5),
             'locale' => $locale,
             'direction' => $locale === 'ur' ? 'rtl' : 'ltr',

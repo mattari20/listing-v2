@@ -4,11 +4,33 @@ declare(strict_types=1);
 
 namespace App\Services\Directory;
 
-use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 
 final class AdministrationWorkspaceQueryService
 {
+    private const CASE_WORKSPACE_STATUSES = [
+        'submitted',
+        'in_review',
+        'changes_requested',
+        'held',
+        'ready_for_adjudication',
+        'superseded',
+        'adjudicated_accepted',
+        'adjudicated_rejected',
+        'disputed',
+        'approved',
+        'suppressed',
+        'restored',
+        'withdrawn',
+        'rejected',
+        'candidate_accepted',
+        'all_candidates_rejected',
+    ];
+
+    public function __construct(
+        private readonly EvidenceWorkspaceQueryService $evidenceWorkspace,
+    ) {}
+
     public function eligibleUniversityInstitutionIds(array $scopeIds): array
     {
         if ($scopeIds === []) {
@@ -25,6 +47,21 @@ final class AdministrationWorkspaceQueryService
             ->all();
     }
 
+    public function institutionsForScopes(array $institutionIds): array
+    {
+        if ($institutionIds === []) {
+            return [];
+        }
+
+        return DB::table('directory_entities')
+            ->whereIn('id', $institutionIds)
+            ->where('entity_type', 'institution')
+            ->orderBy('label')
+            ->get(['id', 'label'])
+            ->map(static fn (object $row): array => ['id' => (string) $row->id, 'label' => (string) $row->label])
+            ->all();
+    }
+
     public function representativeSubmissions(array $institutionIds, string $actorId): array
     {
         if ($institutionIds === []) {
@@ -35,12 +72,23 @@ final class AdministrationWorkspaceQueryService
             ->join('directory_entities as entities', 'entities.id', '=', 'cases.entity_id')
             ->join('claim_versions as versions', 'versions.id', '=', 'cases.claim_version_id')
             ->join('claims', 'claims.id', '=', 'versions.claim_id')
+            ->leftJoin('programme_catalogue_entries as programmes', 'programmes.entity_id', '=', 'cases.entity_id')
             ->where('cases.submitted_by_actor_id', $actorId)
             ->where(function ($query) use ($institutionIds): void {
                 $query->whereIn('cases.entity_id', $institutionIds)
                     ->orWhere(function ($childQuery) use ($institutionIds): void {
                         $childQuery->whereIn('entities.entity_type', ['campus', 'delivery_site'])
                             ->whereIn('versions.value->institution_entity_id', $institutionIds);
+                    })
+                    ->orWhere(function ($programmeQuery) use ($institutionIds): void {
+                        $programmeQuery->where('entities.entity_type', 'programme')
+                            ->where(function ($parentQuery) use ($institutionIds): void {
+                                $parentQuery->whereIn('programmes.institution_entity_id', $institutionIds)
+                                    ->orWhere(function ($initialQuery) use ($institutionIds): void {
+                                        $initialQuery->where('claims.predicate', 'programme')
+                                            ->whereIn('versions.value->institution_entity_id', $institutionIds);
+                                    });
+                            });
                     });
             })
             ->orderByDesc('cases.created_at')
@@ -51,7 +99,12 @@ final class AdministrationWorkspaceQueryService
                 'entities.entity_type',
                 'entities.label as entity_name',
                 'versions.value',
+                'versions.id as claim_version_id',
+                'versions.field_definition_version_id',
+                'versions.valid_from',
+                'versions.valid_to',
                 'claims.predicate',
+                'programmes.institution_entity_id as programme_institution_id',
                 'versions.version_number',
                 'cases.status',
                 'cases.created_at',
@@ -62,7 +115,9 @@ final class AdministrationWorkspaceQueryService
             $institutionId = $this->caseInstitutionScope(
                 (string) $case->entity_id,
                 (string) $case->entity_type,
+                (string) $case->predicate,
                 $case->value,
+                $case->programme_institution_id === null ? null : (string) $case->programme_institution_id,
                 $institutionIds,
             );
             if ($institutionId === null) {
@@ -76,12 +131,26 @@ final class AdministrationWorkspaceQueryService
                 'entity_name' => (string) $case->entity_name,
                 'entity_type' => (string) $case->entity_type,
                 'predicate' => (string) $case->predicate,
+                'claim_version_id' => (string) $case->claim_version_id,
+                'correction_available' => $case->status === 'changes_requested'
+                    && $case->field_definition_version_id !== null,
+                'correction_value' => $case->status === 'changes_requested'
+                    ? json_decode((string) $case->value, true)
+                    : null,
+                'valid_from' => $case->valid_from === null ? null : (string) $case->valid_from,
+                'valid_to' => $case->valid_to === null ? null : (string) $case->valid_to,
                 'version_number' => (int) $case->version_number,
                 'status' => (string) $case->status,
                 'next_action' => $this->representativeNextAction((string) $case->status),
                 'created_at' => (string) $case->created_at,
             ];
         }
+
+        $evidenceByVersion = $this->evidenceWorkspace->forClaimVersions(array_column($submissions, 'claim_version_id'));
+        foreach ($submissions as &$submission) {
+            $submission['evidence'] = $evidenceByVersion[$submission['claim_version_id']] ?? [];
+        }
+        unset($submission);
 
         return $submissions;
     }
@@ -96,6 +165,7 @@ final class AdministrationWorkspaceQueryService
             ->join('directory_entities as entities', 'entities.id', '=', 'cases.entity_id')
             ->join('claim_versions as versions', 'versions.id', '=', 'cases.claim_version_id')
             ->join('claims', 'claims.id', '=', 'versions.claim_id')
+            ->leftJoin('programme_catalogue_entries as programmes', 'programmes.entity_id', '=', 'cases.entity_id')
             ->where('cases.submitted_by_actor_id', '!=', $actorId)
             ->where(function ($query) use ($actorId): void {
                 $query->where('cases.status', 'submitted')
@@ -109,6 +179,16 @@ final class AdministrationWorkspaceQueryService
                     ->orWhere(function ($childQuery) use ($institutionIds): void {
                         $childQuery->whereIn('entities.entity_type', ['campus', 'delivery_site'])
                             ->whereIn('versions.value->institution_entity_id', $institutionIds);
+                    })
+                    ->orWhere(function ($programmeQuery) use ($institutionIds): void {
+                        $programmeQuery->where('entities.entity_type', 'programme')
+                            ->where(function ($parentQuery) use ($institutionIds): void {
+                                $parentQuery->whereIn('programmes.institution_entity_id', $institutionIds)
+                                    ->orWhere(function ($initialQuery) use ($institutionIds): void {
+                                        $initialQuery->where('claims.predicate', 'programme')
+                                            ->whereIn('versions.value->institution_entity_id', $institutionIds);
+                                    });
+                            });
                     });
             })
             ->orderBy('cases.created_at')
@@ -120,6 +200,7 @@ final class AdministrationWorkspaceQueryService
                 'entities.label as entity_name',
                 'versions.value',
                 'claims.predicate',
+                'programmes.institution_entity_id as programme_institution_id',
                 'versions.id as claim_version_id',
                 'versions.version_number',
                 'cases.status',
@@ -131,7 +212,9 @@ final class AdministrationWorkspaceQueryService
             $institutionId = $this->caseInstitutionScope(
                 (string) $case->entity_id,
                 (string) $case->entity_type,
+                (string) $case->predicate,
                 $case->value,
+                $case->programme_institution_id === null ? null : (string) $case->programme_institution_id,
                 $institutionIds,
             );
             if ($institutionId === null || $this->isEvidenceContributor((string) $case->claim_version_id, $actorId)) {
@@ -149,6 +232,37 @@ final class AdministrationWorkspaceQueryService
                 'status' => (string) $case->status,
                 'next_action' => $this->reviewerNextAction((string) $case->status),
                 'created_at' => (string) $case->created_at,
+                'case_type' => 'claim_proposal',
+            ];
+        }
+
+        $competingCases = DB::table('editorial_review_cases as cases')
+            ->join('directory_entities as entities', 'entities.id', '=', 'cases.entity_id')
+            ->where('cases.case_type', 'competing_evidence')
+            ->whereIn('cases.entity_id', $institutionIds)
+            ->where('cases.submitted_by_actor_id', '!=', $actorId)
+            ->where(function ($query) use ($actorId): void {
+                $query->where('cases.status', 'submitted')
+                    ->orWhere(fn ($assigned) => $assigned->where('cases.status', 'in_review')->where('cases.reviewer_actor_id', $actorId));
+            })
+            ->orderBy('cases.created_at')->limit(100)
+            ->get(['cases.id', 'cases.entity_id', 'entities.label as entity_name', 'cases.status', 'cases.created_at']);
+        foreach ($competingCases as $case) {
+            if ($this->isCompetingEvidenceContributor((string) $case->id, $actorId)) {
+                continue;
+            }
+            $queue[] = [
+                'case_id' => (string) $case->id,
+                'institution_id' => (string) $case->entity_id,
+                'institution_name' => (string) $case->entity_name,
+                'entity_name' => (string) $case->entity_name,
+                'entity_type' => 'institution',
+                'predicate' => 'institution_display_name',
+                'version_number' => null,
+                'status' => (string) $case->status,
+                'next_action' => $this->reviewerNextAction((string) $case->status),
+                'created_at' => (string) $case->created_at,
+                'case_type' => 'competing_evidence',
             ];
         }
 
@@ -163,8 +277,8 @@ final class AdministrationWorkspaceQueryService
     {
         $case = DB::table('editorial_review_cases as cases')
             ->join('directory_entities as entities', 'entities.id', '=', 'cases.entity_id')
-            ->join('claim_versions as versions', 'versions.id', '=', 'cases.claim_version_id')
-            ->join('claims', 'claims.id', '=', 'versions.claim_id')
+            ->leftJoin('claim_versions as versions', 'versions.id', '=', 'cases.claim_version_id')
+            ->leftJoin('claims', 'claims.id', '=', 'versions.claim_id')
             ->where('cases.id', $caseId)
             ->first([
                 'cases.id',
@@ -172,6 +286,7 @@ final class AdministrationWorkspaceQueryService
                 'entities.label as entity_label',
                 'entities.entity_type',
                 'cases.status',
+                'cases.case_type',
                 'cases.submitted_by_actor_id',
                 'cases.reviewer_actor_id',
                 'cases.created_at',
@@ -187,51 +302,17 @@ final class AdministrationWorkspaceQueryService
                 'versions.correction_reason',
             ]);
 
-        if ($case === null || ! in_array($case->status, ['submitted', 'in_review'], true)
+        if ($case === null || ! in_array($case->status, self::CASE_WORKSPACE_STATUSES, true)
             || $case->submitted_by_actor_id === $actorId
             || ($case->status === 'in_review' && $case->reviewer_actor_id !== $actorId)
-            || $this->isEvidenceContributor((string) $case->claim_version_id, $actorId)) {
+            || ($case->case_type === 'competing_evidence'
+                ? $this->isCompetingEvidenceContributor($caseId, $actorId)
+                : $this->isEvidenceContributor((string) $case->claim_version_id, $actorId))) {
             return null;
         }
 
-        $evaluatedAt = CarbonImmutable::now();
-        $evidence = DB::table('claim_evidence_links as links')
-            ->join('evidence_references as refs', 'refs.id', '=', 'links.evidence_reference_id')
-            ->join('source_authorizations as authorizations', 'authorizations.id', '=', 'refs.source_authorization_id')
-            ->where('links.claim_version_id', $case->claim_version_id)
-            ->orderBy('refs.recorded_at')
-            ->get([
-                'refs.id',
-                'refs.reference_kind',
-                'refs.source_type',
-                'refs.status as evidence_status',
-                'refs.content_included',
-                'refs.observed_at',
-                'refs.recorded_at',
-                'authorizations.status as authorization_status',
-                'authorizations.valid_from as authorization_valid_from',
-                'authorizations.valid_to as authorization_valid_to',
-                'authorizations.revoked_at as authorization_revoked_at',
-                'links.relationship_type',
-            ])
-            ->map(fn ($row): array => [
-                'reference_id' => (string) $row->id,
-                'reference_kind' => (string) $row->reference_kind,
-                'source_type' => (string) $row->source_type,
-                'evidence_status' => (string) $row->evidence_status,
-                'content_included' => (bool) $row->content_included,
-                'observed_at' => $row->observed_at === null ? null : (string) $row->observed_at,
-                'recorded_at' => (string) $row->recorded_at,
-                'authorization_status' => (string) $row->authorization_status,
-                'authorization_valid_from' => $row->authorization_valid_from === null ? null : (string) $row->authorization_valid_from,
-                'authorization_valid_to' => $row->authorization_valid_to === null ? null : (string) $row->authorization_valid_to,
-                'authorization_revoked' => $row->authorization_revoked_at !== null,
-                'authorization_window_state' => $this->authorizationWindowState($row, $evaluatedAt),
-                'relationship_type' => (string) $row->relationship_type,
-            ])
-            ->all();
-
         $correctionHistory = [];
+        $correctionVersionIds = [];
         $previousVersionId = $case->supersedes_version_id;
         $visitedVersions = [];
         while ($previousVersionId !== null && count($correctionHistory) < 10
@@ -254,6 +335,7 @@ final class AdministrationWorkspaceQueryService
             if ($previous === null) {
                 break;
             }
+            $correctionVersionIds[] = (string) $previous->id;
             $reviewReasonCode = $previous->case_id === null ? null : DB::table('directory_status_history')
                 ->where('editorial_review_case_id', $previous->case_id)
                 ->where('event_type', 'review_completed')
@@ -273,18 +355,73 @@ final class AdministrationWorkspaceQueryService
             $previousVersionId = $previous->supersedes_version_id;
         }
 
+        $versionIds = array_values(array_filter([
+            $case->claim_version_id === null ? null : (string) $case->claim_version_id,
+            ...$correctionVersionIds,
+        ], 'is_string'));
+        $evidenceByVersion = $versionIds === [] ? [] : $this->evidenceWorkspace->forClaimVersions($versionIds);
+        foreach ($correctionHistory as &$version) {
+            $version['evidence'] = $evidenceByVersion[$version['claim_version_id']] ?? [];
+        }
+        unset($version);
+
+        $evidence = $case->claim_version_id === null ? [] : ($evidenceByVersion[(string) $case->claim_version_id] ?? []);
+        $originRow = $case->case_type === 'competing_evidence' || $case->claim_version_id === null ? null
+            : DB::table('editorial_review_case_candidates as candidates')
+                ->join('editorial_review_cases as origin_cases', 'origin_cases.id', '=', 'candidates.editorial_review_case_id')
+                ->where('candidates.proposal_editorial_case_id', $caseId)
+                ->where('candidates.proposal_claim_version_id', $case->claim_version_id)
+                ->where('origin_cases.case_type', 'competing_evidence')
+                ->first([
+                    'origin_cases.id as case_id', 'origin_cases.status as case_status',
+                    'candidates.id as candidate_id', 'candidates.candidate_value',
+                    'candidates.provenance', 'candidates.evidence_reference_ids',
+                ]);
+        $origin = $originRow === null ? null : [
+            'case_id' => (string) $originRow->case_id,
+            'case_status' => (string) $originRow->case_status,
+            'candidate_id' => (string) $originRow->candidate_id,
+            'candidate_value' => json_decode((string) $originRow->candidate_value, true),
+            'provenance' => json_decode((string) $originRow->provenance, true) ?: [],
+            'evidence_reference_ids' => json_decode((string) $originRow->evidence_reference_ids, true) ?: [],
+        ];
+        $candidates = $case->case_type === 'competing_evidence'
+            ? DB::table('editorial_review_case_candidates')->where('editorial_review_case_id', $caseId)->orderBy('id')->get()
+                ->map(static fn (object $candidate): array => [
+                    'candidate_id' => (string) $candidate->id,
+                    'field_key' => (string) $candidate->field_key,
+                    'candidate_value' => json_decode((string) $candidate->candidate_value, true),
+                    'evidence_reference_ids' => json_decode((string) $candidate->evidence_reference_ids, true) ?: [],
+                    'provenance' => json_decode((string) $candidate->provenance, true) ?: [],
+                    'disposition' => (string) $candidate->disposition,
+                    'proposal_claim_version_id' => $candidate->proposal_claim_version_id === null ? null : (string) $candidate->proposal_claim_version_id,
+                    'proposal_editorial_case_id' => $candidate->proposal_editorial_case_id === null ? null : (string) $candidate->proposal_editorial_case_id,
+                    'proposal_status' => $candidate->proposal_claim_version_id === null ? 'not_submitted' : (string) (DB::table('editorial_review_cases')->where('id', $candidate->proposal_editorial_case_id)->value('status') ?: 'submitted'),
+                ])->all()
+            : [];
+
         $history = DB::table('directory_status_history')
             ->where('editorial_review_case_id', $caseId)
             ->orderBy('occurred_at')
-            ->get(['event_type', 'previous_status', 'new_status', 'actor_class', 'reason_code', 'occurred_at'])
-            ->map(static fn ($row): array => [
-                'event_type' => (string) $row->event_type,
-                'previous_status' => $row->previous_status === null ? null : (string) $row->previous_status,
-                'new_status' => (string) $row->new_status,
-                'actor_class' => (string) $row->actor_class,
-                'reason_code' => (string) $row->reason_code,
-                'occurred_at' => (string) $row->occurred_at,
-            ])
+            ->get(['event_type', 'previous_status', 'new_status', 'actor_class', 'reason_code', 'occurred_at', 'metadata'])
+            ->map(static function ($row): array {
+                $metadata = json_decode((string) $row->metadata, true) ?: [];
+
+                return [
+                    'event_type' => (string) $row->event_type,
+                    'previous_status' => $row->previous_status === null ? null : (string) $row->previous_status,
+                    'new_status' => (string) $row->new_status,
+                    'actor_class' => (string) $row->actor_class,
+                    'reason_code' => (string) $row->reason_code,
+                    'rationale' => is_string($metadata['rationale'] ?? null) ? $metadata['rationale'] : null,
+                    'candidate_id' => is_string($metadata['candidate_id'] ?? null) ? $metadata['candidate_id'] : null,
+                    'candidate_value' => is_string($metadata['candidate_value'] ?? null) ? $metadata['candidate_value'] : null,
+                    'proposal_claim_version_id' => is_string($metadata['proposal_claim_version_id'] ?? null) ? $metadata['proposal_claim_version_id'] : null,
+                    'proposal_editorial_case_id' => is_string($metadata['proposal_editorial_case_id'] ?? null) ? $metadata['proposal_editorial_case_id'] : null,
+                    'action' => is_string($metadata['action'] ?? null) ? $metadata['action'] : null,
+                    'occurred_at' => (string) $row->occurred_at,
+                ];
+            })
             ->all();
 
         return [
@@ -293,10 +430,11 @@ final class AdministrationWorkspaceQueryService
             'entity_label' => (string) $case->entity_label,
             'entity_type' => (string) $case->entity_type,
             'status' => (string) $case->status,
-            'predicate' => (string) $case->predicate,
-            'claim_version_id' => (string) $case->claim_version_id,
-            'version_number' => (int) $case->version_number,
-            'proposed_value' => json_decode((string) $case->value, true),
+            'case_type' => (string) $case->case_type,
+            'predicate' => $case->predicate === null ? 'institution_display_name' : (string) $case->predicate,
+            'claim_version_id' => $case->claim_version_id === null ? null : (string) $case->claim_version_id,
+            'version_number' => $case->version_number === null ? null : (int) $case->version_number,
+            'proposed_value' => $case->value === null ? null : json_decode((string) $case->value, true),
             'valid_from' => $case->valid_from === null ? null : (string) $case->valid_from,
             'valid_to' => $case->valid_to === null ? null : (string) $case->valid_to,
             'disposition' => (string) $case->disposition,
@@ -304,26 +442,59 @@ final class AdministrationWorkspaceQueryService
             'submitted_at' => (string) $case->created_at,
             'updated_at' => (string) $case->updated_at,
             'evidence' => $evidence,
+            'origin_competing_case' => $origin,
+            'candidates' => $candidates,
             'history' => $history,
             'correction_history' => $correctionHistory,
         ];
     }
 
     /**
-     * Resolve only direct university institution cases or campus/delivery-site
-     * cases whose submitted parent identity agrees with any materialized parent.
+     * Resolve a case only when its explicit parent agrees with any accepted projection.
      */
-    private function caseInstitutionScope(string $entityId, string $entityType, mixed $encodedValue, array $institutionIds): ?string
+    private function caseInstitutionScope(
+        string $entityId,
+        string $entityType,
+        string $predicate,
+        mixed $encodedValue,
+        ?string $programmeInstitutionId,
+        array $institutionIds,
+    ): ?string
     {
         if ($entityType === 'institution') {
             return in_array($entityId, $institutionIds, true) ? $entityId : null;
         }
+
+        $value = is_array($encodedValue) ? $encodedValue : json_decode((string) $encodedValue, true);
+        if (! is_array($value)) {
+            return null;
+        }
+
+        if ($entityType === 'programme') {
+            if ($predicate === 'programme') {
+                $parentId = $value['institution_entity_id'] ?? null;
+
+                return is_string($parentId) && in_array($parentId, $institutionIds, true)
+                    && ($programmeInstitutionId === null || $programmeInstitutionId === $parentId)
+                    ? $parentId
+                    : null;
+            }
+
+            if ($programmeInstitutionId === null ||
+                ! in_array($programmeInstitutionId, $institutionIds, true) ||
+                (in_array($predicate, ['programme_offer', 'programme_qualification'], true) &&
+                    ($value['programme_entity_id'] ?? null) !== $entityId)) {
+                return null;
+            }
+
+            return $programmeInstitutionId;
+        }
+
         if (! in_array($entityType, ['campus', 'delivery_site'], true)) {
             return null;
         }
 
-        $value = is_array($encodedValue) ? $encodedValue : json_decode((string) $encodedValue, true);
-        $parentId = is_array($value) ? ($value['institution_entity_id'] ?? null) : null;
+        $parentId = $value['institution_entity_id'] ?? null;
         if (! is_string($parentId) || ! in_array($parentId, $institutionIds, true)) {
             return null;
         }
@@ -356,57 +527,50 @@ final class AdministrationWorkspaceQueryService
         return $status === 'in_review' ? 'continue_assigned_review' : 'review_new_submission';
     }
 
-    private function authorizationWindowState(object $row, CarbonImmutable $evaluatedAt): string
-    {
-        if ($row->authorization_revoked_at !== null) {
-            return 'revoked';
-        }
-        if ($row->authorization_status !== 'approved_for_defined_purpose_and_method') {
-            return 'not_approved';
-        }
-        if ($row->authorization_valid_from === null || $row->authorization_valid_to === null) {
-            return 'unbounded';
-        }
-
-        try {
-            $validFrom = CarbonImmutable::parse((string) $row->authorization_valid_from);
-            $validTo = CarbonImmutable::parse((string) $row->authorization_valid_to);
-        } catch (\Throwable) {
-            return 'invalid_window';
-        }
-
-        if ($validTo->lessThanOrEqualTo($validFrom)) {
-            return 'invalid_window';
-        }
-        if ($evaluatedAt->lessThan($validFrom)) {
-            return 'not_yet_valid';
-        }
-        if ($evaluatedAt->greaterThanOrEqualTo($validTo)) {
-            return 'expired';
-        }
-
-        return 'current';
-    }
-
     private function isEvidenceContributor(string $claimVersionId, string $actorId): bool
     {
-        $evidenceIds = DB::table('claim_evidence_links')
-            ->where('claim_version_id', $claimVersionId)
-            ->pluck('evidence_reference_id');
-
-        foreach ($evidenceIds as $evidenceId) {
-            $event = DB::table('audit_events')
-                ->where('target_type', 'evidence_reference')
-                ->where('target_id', $evidenceId)
-                ->where('action', 'evidence_reference_registered')
-                ->first(['metadata']);
-
-            $metadata = $event === null ? [] : (json_decode((string) $event->metadata, true) ?: []);
-            if (($metadata['actor_id'] ?? null) === $actorId) {
+        $claimVersionIds = [];
+        $currentVersionId = $claimVersionId;
+        while ($currentVersionId !== null && ! in_array($currentVersionId, $claimVersionIds, true)) {
+            $claimVersionIds[] = $currentVersionId;
+            if (count($claimVersionIds) > 100) {
                 return true;
             }
+            $previousVersionId = DB::table('claim_versions')
+                ->where('id', $currentVersionId)
+                ->value('supersedes_version_id');
+            $currentVersionId = is_string($previousVersionId) ? $previousVersionId : null;
         }
 
-        return false;
+        return DB::table('claim_evidence_links as links')
+            ->join('audit_events as events', function ($join): void {
+                $join->on('events.target_id', '=', 'links.evidence_reference_id')
+                    ->where('events.target_type', '=', 'evidence_reference')
+                    ->where('events.action', '=', 'evidence_reference_registered');
+            })
+            ->whereIn('links.claim_version_id', $claimVersionIds)
+            ->where('events.metadata->actor_id', $actorId)
+            ->exists();
+    }
+
+    private function isCompetingEvidenceContributor(string $caseId, string $actorId): bool
+    {
+        $referenceIds = [];
+        foreach (DB::table('editorial_review_case_candidates')->where('editorial_review_case_id', $caseId)->pluck('evidence_reference_ids') as $encodedIds) {
+            $ids = json_decode((string) $encodedIds, true);
+            if (is_array($ids)) {
+                $referenceIds = [...$referenceIds, ...$ids];
+            }
+        }
+        if ($referenceIds === []) {
+            return false;
+        }
+
+        return DB::table('audit_events')
+            ->where('target_type', 'evidence_reference')
+            ->where('action', 'evidence_reference_registered')
+            ->whereIn('target_id', $referenceIds)
+            ->where('metadata->actor_id', $actorId)
+            ->exists();
     }
 }

@@ -1,0 +1,53 @@
+# M3 Technical Gate TG-03 — Security and Access Control Reconciliation
+
+**Date:** 2026-11-27
+
+**Scope:** Repository source, existing M3 security decisions, focused test definitions, and CI configuration.
+
+**Status:** Repository reconciliation complete; independent security acceptance and hosted verification remain blocked.
+
+## Boundary
+
+This is a bounded implementation/evidence reconciliation, not an independent security assessment, penetration test, or security certification. No Hostinger, production, V1, live target, secrets, or real data were accessed. No application or deployment configuration was changed. Existing M3 policy decisions and review boundaries remain unchanged.
+
+## Findings
+
+| Area | Classification | Repository evidence and disposition |
+|---|---|---|
+| Routes and middleware | **Implemented and evidenced** | `routes/web.php` places account, workspace, and institution workflow routes behind `auth`; public directory and health routes remain public and use route throttles. Route parameters for institution/entity/case identifiers are UUID-constrained where applicable. `bootstrap/app.php` loads the routes as Laravel web routes and globally appends security-header, search-visibility, and private-preview middleware. Feature tests cover protected workspace/saved-item access and authenticated editorial-review routes. |
+| Authentication | **Implemented and evidenced** | `AccountSessionController` permits only active, verified users, rejects service identities from interactive login, returns a non-enumerating credential error, regenerates the session after login, and invalidates it and regenerates the CSRF token on logout. Login is rate-limited at the route. `User` uses Laravel's `hashed` password cast and the controller verifies with `Hash::check`. `AccountSessionTest` covers inactive/unverified/service identities, ambiguous credential failures, account switching, and logout. |
+| Authorization and privileged actions | **Implemented and evidenced** | `ScopedAuthorization` denies null/inactive actors, unknown actions, expired/revoked assignments, and unscoped non-administrator grants; it enforces resource scope and selected self-review/self-publication denials. `RoleAssignmentService` requires exact scopes and reason codes, rejects self-grants and incompatible roles, prevents granting administrator through the ordinary service, and writes role grant/revocation audit records. Focused tests cover these boundaries. |
+| Admin boundary | **Implemented and evidenced; operational process unresolved** | The global administrator capability map is limited to role management and audit-read actions. The administration workspace itself requires an active, verified user with an eligible scoped representative/reviewer assignment; the test explicitly denies an administrator lacking such an assignment. The inspected routes expose no role-management endpoint. Administrator grant/revocation is reserved for a separately controlled break-glass process, but its operational procedure and evidence are not established by this repository review. |
+| Private preview | **Implemented and evidenced; target activation unverified** | `PrivatePreviewAccess` is global middleware, disabled by default, requires configured HTTP Basic credentials when enabled, fails closed with 503 if credentials are unset, and returns 401 for missing/incorrect credentials. `PrivatePreviewAccessTest` covers enabled/disabled behavior on health, directory, and session routes. The hosted preview must explicitly enable it and provide protected credentials. Middleware only covers requests entering Laravel; static-file protection is not evidenced here. |
+| Session and cookie security | **Implemented/configurable; hosted settings unverified** | Session authentication, post-login regeneration, logout invalidation, and CSRF-token regeneration are present in source. `config/session.php` defaults to HttpOnly cookies and SameSite `lax`; secure-cookie and session storage settings are environment-configurable. The effective target driver, storage boundary, HTTPS-only cookie setting, expiry behavior, and session isolation remain unverified (tracked in TG-02). |
+| CSRF and request protection | **Framework-configured; focused negative test not evidenced** | The application routes are loaded from `routes/web.php` through Laravel's web routing configuration, which applies the framework web middleware stack. No application-specific CSRF bypass was found in the inspected bootstrap/routes. The focused tests do not establish CSRF rejection in a normal deployed runtime; framework test behavior and the hosted web-server path were not verified here. |
+| Security headers and throttling | **Partly implemented and evidenced** | `SecurityHeaders` sets `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, and `Permissions-Policy`; `SecurityHeadersTest` asserts these response headers. Login, workspace, saved-item, institution workflow, directory, and comparison routes define rate limits. The route declarations evidence configuration, but no dedicated throttle-behavior test was identified. HTTPS/HSTS and any additional edge/server headers remain target-dependent and unverified. |
+| Public UGC and uploads | **Not applicable to current repository scope** | The current route inventory contains no public moderation, rating, or appeal routes; `ModerationPrivacyBoundaryTest` asserts that boundary. The prior M3 source reconciliation found no upload route, upload handling, or upload storage operation in the inspected candidate. These findings do not make claims about V1 or external/hosted systems. Future upload or public UGC scope requires its already-recorded policy and authorization gates. |
+| Security regression tests | **Implemented and evidenced as test definitions; execution blocked in this workspace** | Relevant suites exist for scoped authorization, account sessions, saved items, administration workspace, private preview, security headers, and moderation/privacy route boundaries. They use synthetic feature data; their presence is not a substitute for an executed result or independent assessment. |
+| Security-related CI | **Documented in workflow; current run not verified here** | FND-01 CI defines `composer audit --locked`, Composer validation, PHP formatting, Laravel route validation, the synthetic test suite, artifact-hygiene checks, and `git diff --check`. This is foundation CI, not an independent security review or deployment workflow. The workflow does not evidence hosted behavior or a full independent source/penetration assessment. |
+
+## Documented but unverified
+
+- The owner-selected private-preview target, HTTPS/TLS, secure cookie settings, protected secrets, V2-only resource boundaries, and effective protection of dynamic and static content require target evidence; see [TG-02](M3_TG-02_ISOLATION_AND_CONFIGURATION_RECONCILIATION_2026-11-27.md).
+- Owner policy requires MFA for privileged accounts in the eventual live system. The inspected current authentication flow is password-only; no MFA flow is evidenced for the current candidate. This records the existing staged decision and does not reopen it.
+- The source supports audit records for privileged role grants/revocations, but complete operational audit coverage, administrator provisioning, and the separately controlled break-glass process are not established here.
+- Route-level throttles and Laravel's web/CSRF middleware are configured in source, but were not behaviorally verified against a hosted/runtime target.
+
+## Missing or unresolved gate evidence
+
+1. Independent qualified security assessment of a pinned candidate, with remediation/retest and Product Owner disposition, remains outstanding. The existing M3-11-03 review pack explicitly remains **BLOCKED / NOT ACCEPTED**.
+2. TG-02 isolation, target configuration, HTTPS, private-preview activation, static-file denial, and V1/shared-resource separation remain unverified; no target access was authorized or attempted.
+3. Administrator break-glass grant/revocation operations and account/access-review evidence need an approved operational process before target acceptance.
+4. Focused TG-03 tests could not be executed: `php` is not available on PATH or in the checked common local install locations, and VS Code reports zero registered test controllers. No PHP installation or dependency changes were attempted.
+5. A current FND-01 CI run was not initiated. The workflow definition was inspected only.
+
+## Evidence references
+
+- M3 decisions and prior reconciliations: [M3 B4 Security and Access-Control Source Review](M3_B4_SECURITY_AND_ACCESS_CONTROL_SOURCE_REVIEW_2026-11-25.md), [Security Policy Implementation Reconciliation](M3_SECURITY_POLICY_IMPLEMENTATION_RECONCILIATION_2026-11-21.md), [Product Owner Security Review Decisions](M3_OWNER_SECURITY_REVIEW_DECISIONS_2026-11-21.md), and [M3-11-03 Independent Security Review Pack](M3-11-03_INDEPENDENT_SECURITY_ACCESSIBILITY_REVIEW_PACK_2026-11-17.md).
+- Routes and controls: [`routes/web.php`](../../routes/web.php), [`bootstrap/app.php`](../../bootstrap/app.php), [`ScopedAuthorization`](../../app/Authorization/ScopedAuthorization.php), [`RoleAssignmentService`](../../app/Services/Identity/RoleAssignmentService.php), [`PrivatePreviewAccess`](../../app/Http/Middleware/PrivatePreviewAccess.php), [`SecurityHeaders`](../../app/Http/Middleware/SecurityHeaders.php), [`AccountSessionController`](../../app/Http/Controllers/AccountSessionController.php), [`AdministrationWorkspaceController`](../../app/Http/Controllers/AdministrationWorkspaceController.php), and [`config/session.php`](../../config/session.php).
+- Focused test definitions: [`ScopedAuthorizationTest`](../../tests/Feature/ScopedAuthorizationTest.php), [`AccountSessionTest`](../../tests/Feature/AccountSessionTest.php), [`AccountSavedItemsTest`](../../tests/Feature/AccountSavedItemsTest.php), [`AdministrationWorkspaceTest`](../../tests/Feature/AdministrationWorkspaceTest.php), [`PrivatePreviewAccessTest`](../../tests/Feature/PrivatePreviewAccessTest.php), [`SecurityHeadersTest`](../../tests/Feature/SecurityHeadersTest.php), and [`ModerationPrivacyBoundaryTest`](../../tests/Feature/ModerationPrivacyBoundaryTest.php).
+- CI definition: [FND-01 workflow](../../.github/workflows/fnd-01-ci.yml).
+
+**TG-03 disposition:** Repository-level security and access-control reconciliation complete. No application defect was established, and no code change was made. Independent security acceptance and hosted controls remain blocked.
+
+**Recommended next step:** Do not begin TG-04 automatically. First record the TG-03 disposition and resolve applicable M3-11-03/TG-02 evidence and authorization prerequisites.

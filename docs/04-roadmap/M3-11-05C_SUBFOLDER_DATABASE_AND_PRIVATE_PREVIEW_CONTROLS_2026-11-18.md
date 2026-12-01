@@ -2,7 +2,7 @@
 
 **Date:** 2026-11-18  
 **Package:** M3-11-05 runtime/environment separation  
-**Status:** IMPLEMENTED IN BRANCH; CI VALIDATION PENDING
+**Status:** IMPLEMENTED AND MERGED; exact-head FND-01 PHP 8.5 CI #496 and documentation validation #933 passed. Hosted acceptance remains blocked.
 
 ## 1. Scope
 
@@ -75,7 +75,7 @@ Do not copy these placeholders as real credentials. Use the actual owner-selecte
 ```dotenv
 APP_ENV=production
 APP_DEBUG=false
-APP_URL=https://example.invalid/v2
+APP_URL=https://example.invalid/institutes-v2
 
 DB_CONNECTION=mysql
 DB_HOST=<V2 database host>
@@ -85,7 +85,7 @@ DB_USERNAME=<dedicated V2 database user>
 DB_PASSWORD=<unique secret>
 
 SESSION_COOKIE=estudent-institutes-v2-session
-SESSION_PATH=/v2
+SESSION_PATH=/institutes-v2
 SESSION_SECURE_COOKIE=true
 
 PRIVATE_PREVIEW_ENABLED=true
@@ -93,12 +93,12 @@ PRIVATE_PREVIEW_USERNAME=<unique preview username>
 PRIVATE_PREVIEW_PASSWORD=<unique preview password>
 ```
 
-The example domain and credentials are placeholders, not selected deployment values. Store secrets only in the hosting environment's protected configuration, never in Git or chat.
+The domain and credentials are placeholders, not selected deployment values. The path reflects the owner-selected candidate and still requires confirmation against the effective web-server mapping. Store secrets only in the hosting environment's protected configuration, never in Git or chat.
 
 ## 5. Remaining acceptance work
 
-1. Run and pass FND-01 PHP 8.5 CI on the exact PR head, including the complete synthetic SQLite suite.
-2. Review exact PR diff and reconcile documentation catalogue/master status after merge.
+1. [x] Run and pass FND-01 PHP 8.5 CI on the exact PR head, including the complete synthetic SQLite suite (#496).
+2. [x] Review exact PR diff and reconcile documentation catalogue/master status after merge (PR #295).
 3. Confirm Hostinger PHP version and PDO MySQL availability, database engine/version and dedicated-user grants using redacted evidence.
 4. Confirm the V2 application document root points only to Laravel's `public/` directory and no V1 files/configuration are changed.
 5. Confirm private storage, sessions, cache, logs and backups are outside public paths or have tested deny rules.
@@ -116,4 +116,4 @@ The example domain and credentials are placeholders, not selected deployment val
 - Hostinger compatibility: NOT VERIFIED.
 - Provisioning/deployment: NOT PERFORMED OR AUTHORIZED.
 
-**M3-11-05C status:** IMPLEMENTATION SUBMITTED FOR CI; HOSTED ACCEPTANCE REMAINS BLOCKED.
+**M3-11-05C status:** MERGED / CI VERIFIED; HOSTED ACCEPTANCE REMAINS BLOCKED.

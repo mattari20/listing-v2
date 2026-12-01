@@ -15,7 +15,7 @@ final class SyntheticAgentProposalAdapter
      * bindings are an institution ID and existing evidence-reference IDs.
      *
      * @param  array<string, mixed>  $fixtureBindings
-     * @return array{claim_id: string, claim_version_id: string, editorial_review_case_id: string}
+     * @return array{claim_id: ?string, claim_version_id: ?string, editorial_review_case_id: ?string, proposal_status: string, editorial_case_status: string, processing: array<string, mixed>}
      */
     public function submitFixture(string $fixtureId, array $fixtureBindings): array
     {

@@ -37,9 +37,16 @@ final class ScopedAuthorization
         'administrator' => [
             'roles.manage',
             'security.audit.read',
+            'field_definition.propose',
         ],
         'service_identity' => [],
     ];
+
+    /** @return array<string, list<string>> */
+    public function roleCapabilities(): array
+    {
+        return self::ROLE_ACTIONS;
+    }
 
     public function allows(
         ?User $actor,

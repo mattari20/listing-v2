@@ -19,7 +19,7 @@
 | ISO-13 | Logs/telemetry | Redacted, access-controlled and retention-bounded | NOT VERIFIED |
 | ISO-14 | Backup boundary | V2-only backup destination, credentials and encryption | NOT VERIFIED |
 | ISO-15 | Negative isolation checks | No V2 access to V1/production; tested only against safe controlled endpoints | NOT RUN |
-| ISO-16 | Independent security review | Written review of design, evidence and findings | NOT RECEIVED |
+| ISO-16 | Product Owner review of security/isolation evidence | Dated Product Owner evaluation and disposition of relevant security/isolation findings, evidence and limitations | NOT REVIEWED |
 | ISO-17 | Human operations acceptance | Provisioning, operations, security and recovery owners accept roles | NOT RECEIVED |
 | ISO-18 | Product Owner acceptance | Dated acceptance of exact environment and residual risks | NOT RECEIVED |
 
@@ -27,12 +27,14 @@
 
 - Attach only redacted, synthetic-safe evidence.
 - Never commit secrets, access tokens, private keys, connection strings or personal data.
-- Each evidence item must include date, environment identifier, responsible human, method, result and reviewer.
+- Each evidence item must include date, environment identifier, responsible human, method, result and Product Owner disposition where applicable.
 - A screenshot without a traceable resource identifier and method is insufficient.
 - A CI pass or repository configuration check is not proof of hosted isolation.
 - Do not test connectivity against V1 or production. Negative checks must use controlled synthetic endpoints/resources.
 
 **Current count:** 0/18 items verified. This records missing evidence, not a claim that an environment is insecure; no target environment has been inspected.
+
+**Governance reconciliation (2026-11-28):** The former ISO-16 independent-review requirement is superseded. ISO-16 now records the Product Owner's review and disposition; it does not attest to independent assurance. The underlying security/isolation evidence requirement remains open until supported and reviewed.
 
 
 ## 2026-11-20 — historical resource-readiness evidence reconciliation

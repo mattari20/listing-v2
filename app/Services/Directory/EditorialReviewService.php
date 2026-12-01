@@ -46,6 +46,374 @@ final class EditorialReviewService
         return $this->submitWithActor($actor, $entityId, $claimVersionId, $idempotencyKey);
     }
 
+    /**
+     * Store competing synthetic assertions as an editorial case without creating
+     * a claim version or selecting a candidate.
+     *
+     * @param  list<array<string, mixed>>  $candidates
+     * @return array{editorial_review_case_id: string, candidates: list<array<string, mixed>>}
+     */
+    public function submitAgentConflictCase(string $entityId, array $candidates, string $idempotencyKey): array
+    {
+        $actor = $this->syntheticAgentActor();
+        $this->requireSyntheticAgentSubmission($actor);
+        $this->required($idempotencyKey, 'idempotency_key');
+        if (count($candidates) < 2 || count($candidates) > 20) {
+            $this->reject('candidates', 'A competing evidence case requires two to twenty candidates.');
+        }
+
+        $seenValues = [];
+        $seenReferences = [];
+        foreach ($candidates as $candidate) {
+            $references = $candidate['evidence_reference_ids'] ?? null;
+            $provenance = $candidate['provenance'] ?? null;
+            $value = $candidate['normalized_value'] ?? null;
+            if (! in_array($candidate['field_key'] ?? null, SyntheticFixtureEvidenceCandidateProcessor::SUPPORTED_FIELDS, true) ||
+                ! is_string($value) || $value === '' || in_array($value, $seenValues, true) ||
+                ! is_string($candidate['candidate_value'] ?? null) ||
+                ! is_array($references) || $references === [] || ! array_is_list($references) ||
+                ! is_array($provenance) ||
+                ($provenance['fixture_id'] ?? null) !== 'synthetic-institution-alpha-v1' ||
+                ($provenance['content_fixture_id'] ?? null) !== 'm3-07-synthetic-evidence-content-v1' ||
+                ($provenance['source_type'] ?? null) !== 'synthetic' ||
+                ($provenance['purpose'] ?? null) !== 'synthetic_test_only' ||
+                ($provenance['method'] ?? null) !== 'fixture_reference' ||
+                ($provenance['territory'] ?? null) !== 'synthetic' ||
+                ! is_array($provenance['evidence_items'] ?? null)) {
+                $this->reject('candidates', 'Every competing candidate must match the bounded synthetic assertion contract.');
+            }
+            $normalizedCandidateValue = SyntheticFixtureEvidenceCandidateProcessor::normalizeValue($candidate['field_key'], $candidate['candidate_value']);
+            if ($normalizedCandidateValue !== $value) {
+                $this->reject('candidates', 'Candidate comparison values must use the fixed whitespace normalization.');
+            }
+            $seenValues[] = $value;
+            foreach ($references as $referenceId) {
+                if (! is_string($referenceId) || in_array($referenceId, $seenReferences, true)) {
+                    $this->reject('evidence', 'Candidate evidence references must be valid and assigned to only one competing value.');
+                }
+                $seenReferences[] = $referenceId;
+            }
+            $itemIds = array_values(array_map(
+                static fn (array $item): string => (string) ($item['evidence_reference_id'] ?? ''),
+                $provenance['evidence_items'],
+            ));
+            if ($itemIds !== array_values($references)) {
+                $this->reject('evidence', 'Candidate provenance must identify the exact supporting evidence references.');
+            }
+            foreach ($provenance['evidence_items'] as $item) {
+                if (! is_array($item) || ($item['normalized_value'] ?? null) !== $value ||
+                    ! is_string($item['original_value'] ?? null)) {
+                    $this->reject('candidates', 'Candidate values must match their preserved synthetic evidence observations.');
+                }
+            }
+        }
+        if (count($seenReferences) > 20) {
+            $this->reject('evidence', 'Competing evidence references must remain within the fixture bounds.');
+        }
+
+        $fingerprint = $this->fingerprint(['submit_competing_evidence', $actor['actor_id'], $entityId, $candidates]);
+
+        return DB::transaction(function () use ($actor, $entityId, $candidates, $seenReferences, $idempotencyKey, $fingerprint): array {
+            $prior = $this->priorTransition($idempotencyKey, $fingerprint);
+            if ($prior !== null) {
+                return [
+                    'editorial_review_case_id' => (string) $prior->editorial_review_case_id,
+                    'candidates' => $this->conflictCandidates((string) $prior->editorial_review_case_id),
+                ];
+            }
+
+            $entity = DB::table('directory_entities')->where('id', $entityId)
+                ->where('entity_type', 'institution')->where('label', 'Synthetic Institute Alpha')->exists();
+            if (! $entity) {
+                $this->reject('entity', 'The fixed synthetic institution is required for a competing evidence case.');
+            }
+            $referenceIds = array_values($seenReferences);
+            $references = DB::table('evidence_references as refs')
+                ->join('source_authorizations as authorizations', 'authorizations.id', '=', 'refs.source_authorization_id')
+                ->whereIn('refs.id', $referenceIds)->lockForUpdate()
+                ->get([
+                    'refs.id', 'refs.source_type', 'refs.content_included', 'refs.reference_kind',
+                    'authorizations.status', 'authorizations.permitted_purposes',
+                    'authorizations.permitted_methods', 'authorizations.territories', 'authorizations.permitted_scopes',
+                    'authorizations.valid_from', 'authorizations.valid_to', 'authorizations.revoked_at',
+                ]);
+            if ($references->count() !== count($referenceIds)) {
+                $this->reject('evidence', 'Every competing candidate reference must exist.');
+            }
+            foreach ($references as $reference) {
+                $authorized = (new GovernancePolicy)->authorizeSourceAction((array) $reference, 'processing', [
+                    'purpose' => 'synthetic_test_only',
+                    'method' => 'fixture_reference',
+                    'territory' => 'synthetic',
+                ])['allowed'] === true;
+                if ($reference->source_type !== 'synthetic' || (bool) $reference->content_included !== false ||
+                    $reference->reference_kind !== 'synthetic_fixture' || ! $authorized) {
+                    $this->reject('evidence', 'Competing evidence cases accept metadata-only synthetic references only.');
+                }
+            }
+
+            $caseId = (string) Str::uuid();
+            $now = now();
+            DB::table('editorial_review_cases')->insert([
+                'id' => $caseId,
+                'entity_id' => $entityId,
+                'claim_version_id' => null,
+                'case_type' => 'competing_evidence',
+                'status' => 'submitted',
+                'submitted_by_actor_id' => $actor['actor_id'],
+                'idempotency_key' => $idempotencyKey,
+                'fingerprint' => $fingerprint,
+                'created_at' => $now,
+                'updated_at' => $now,
+            ]);
+            foreach ($candidates as $candidate) {
+                DB::table('editorial_review_case_candidates')->insert([
+                    'id' => (string) Str::uuid(),
+                    'editorial_review_case_id' => $caseId,
+                    'field_key' => $candidate['field_key'],
+                    'candidate_value' => json_encode($candidate['candidate_value'], JSON_THROW_ON_ERROR),
+                    'evidence_reference_ids' => json_encode(array_values($candidate['evidence_reference_ids']), JSON_THROW_ON_ERROR),
+                    'provenance' => json_encode($candidate['provenance'], JSON_THROW_ON_ERROR),
+                    'disposition' => 'pending',
+                    'created_at' => $now,
+                    'updated_at' => $now,
+                ]);
+            }
+            $this->history($actor, $entityId, null, $caseId, 'competing_evidence_submitted', null, 'submitted',
+                'synthetic_evidence_conflict', $idempotencyKey, $fingerprint, ['candidate_count' => count($candidates)]);
+
+            return [
+                'editorial_review_case_id' => $caseId,
+                'candidates' => $this->conflictCandidates($caseId),
+            ];
+        });
+    }
+
+    /** @return list<array<string, mixed>> */
+    private function conflictCandidates(string $caseId): array
+    {
+        return DB::table('editorial_review_case_candidates')
+            ->where('editorial_review_case_id', $caseId)
+            ->orderBy('id')->get()->map(static fn (object $row): array => [
+                'candidate_id' => (string) $row->id,
+                'field_key' => (string) $row->field_key,
+                'candidate_value' => json_decode((string) $row->candidate_value, true),
+                'evidence_reference_ids' => json_decode((string) $row->evidence_reference_ids, true) ?: [],
+                'provenance' => json_decode((string) $row->provenance, true) ?: [],
+                'disposition' => (string) $row->disposition,
+                'proposal_claim_version_id' => $row->proposal_claim_version_id === null ? null : (string) $row->proposal_claim_version_id,
+                'proposal_editorial_case_id' => $row->proposal_editorial_case_id === null ? null : (string) $row->proposal_editorial_case_id,
+                'proposal_status' => $row->proposal_claim_version_id === null ? 'not_submitted' : 'submitted',
+            ])->all();
+    }
+
+    /** @return array<string, mixed> */
+    public function acceptedCandidateForProposal(string $caseId, string $candidateId, bool $lock = false): array
+    {
+        $caseQuery = DB::table('editorial_review_cases')->where('id', $caseId);
+        if ($lock) {
+            $caseQuery->lockForUpdate();
+        }
+        $case = $caseQuery->first();
+        if ($case === null || $case->case_type !== 'competing_evidence' || $case->status !== 'candidate_accepted') {
+            $this->reject('case', 'Only an accepted competing-evidence case can create a proposal.');
+        }
+
+        $candidateQuery = DB::table('editorial_review_case_candidates')
+            ->where('editorial_review_case_id', $caseId)->where('id', $candidateId);
+        if ($lock) {
+            $candidateQuery->lockForUpdate();
+        }
+        $candidate = $candidateQuery->first();
+        $candidates = DB::table('editorial_review_case_candidates')->where('editorial_review_case_id', $caseId)->get();
+        if ($candidate === null || $candidate->disposition !== 'accepted' || $candidates->count() < 2 ||
+            $candidates->where('disposition', 'accepted')->count() !== 1 ||
+            $candidates->where('disposition', 'pending')->isNotEmpty() ||
+            $candidates->where('disposition', 'rejected')->isNotEmpty()) {
+            $this->reject('candidate', 'The specified candidate is not the single valid accepted candidate for this case.');
+        }
+
+        $decision = DB::table('directory_status_history')
+            ->where('editorial_review_case_id', $caseId)
+            ->where('event_type', 'competing_candidates_disposed')
+            ->where('new_status', 'candidate_accepted')
+            ->where('actor_class', 'human')
+            ->where('metadata->action', 'accept_candidate')
+            ->where('metadata->candidate_id', $candidateId)
+            ->count() === 1;
+        $references = json_decode((string) $candidate->evidence_reference_ids, true);
+        $provenance = json_decode((string) $candidate->provenance, true);
+        $value = json_decode((string) $candidate->candidate_value, true);
+        if (! $decision || ! in_array($candidate->field_key, SyntheticFixtureEvidenceCandidateProcessor::SUPPORTED_FIELDS, true) || ! is_string($value) ||
+            ! is_array($references) || $references === [] || ! array_is_list($references) ||
+            count(array_unique($references)) !== count($references) || ! is_array($provenance) ||
+            ($provenance['fixture_id'] ?? null) !== SyntheticFixtureEvidenceCandidateProcessor::FIXTURE_ID ||
+            ($provenance['content_fixture_id'] ?? null) !== SyntheticFixtureEvidenceCandidateProcessor::CONTENT_FIXTURE_ID ||
+            ($provenance['source_type'] ?? null) !== 'synthetic' ||
+            ! is_array($provenance['evidence_items'] ?? null)) {
+            $this->reject('candidate', 'The accepted candidate or its evidence provenance is invalid.');
+        }
+        $provenanceReferenceIds = array_column($provenance['evidence_items'], 'evidence_reference_id');
+        $expectedReferenceIds = $references;
+        sort($provenanceReferenceIds);
+        sort($expectedReferenceIds);
+        if (count($provenanceReferenceIds) !== count($provenance['evidence_items']) ||
+            array_diff($references, array_filter($references, 'is_string')) !== [] ||
+            array_filter($references, static fn (string $reference): bool => ! Str::isUuid($reference)) !== [] ||
+            $provenanceReferenceIds !== $expectedReferenceIds) {
+            $this->reject('candidate', 'Candidate evidence references do not match their preserved provenance.');
+        }
+
+        $linkedVersionId = $candidate->proposal_claim_version_id === null ? null : (string) $candidate->proposal_claim_version_id;
+        $linkedCaseId = $candidate->proposal_editorial_case_id === null ? null : (string) $candidate->proposal_editorial_case_id;
+        if (($linkedVersionId === null) !== ($linkedCaseId === null)) {
+            $this->reject('proposal', 'The accepted candidate has an inconsistent existing proposal link.');
+        }
+        if ($linkedVersionId !== null) {
+            $proposal = DB::table('editorial_review_cases as proposal_cases')
+                ->join('claim_versions as versions', 'versions.id', '=', 'proposal_cases.claim_version_id')
+                ->join('claims', 'claims.id', '=', 'versions.claim_id')
+                ->where('proposal_cases.id', $linkedCaseId)
+                ->where('versions.id', $linkedVersionId)
+                ->first(['proposal_cases.entity_id', 'claims.predicate', 'claims.subject_entity_id', 'versions.value', 'versions.disposition']);
+            $proposalValue = $proposal === null ? null : json_decode((string) $proposal->value, true);
+            $linkedEvidenceIds = DB::table('claim_evidence_links')->where('claim_version_id', $linkedVersionId)->orderBy('evidence_reference_id')->pluck('evidence_reference_id')->all();
+            $expectedEvidenceIds = array_values($references);
+            sort($expectedEvidenceIds);
+            if ($proposal === null || $proposal->entity_id !== $case->entity_id ||
+                $proposal->subject_entity_id !== $case->entity_id || $proposal->predicate !== $candidate->field_key ||
+                $proposal->disposition !== 'proposed' || $proposalValue !== $value || $linkedEvidenceIds !== $expectedEvidenceIds) {
+                $this->reject('proposal', 'The accepted candidate proposal link is inconsistent with its candidate.');
+            }
+        }
+
+        return [
+            'case_id' => $caseId,
+            'entity_id' => (string) $case->entity_id,
+            'candidate_id' => $candidateId,
+            'field_key' => (string) $candidate->field_key,
+            'definition_version' => 1,
+            'candidate_value' => $value,
+            'evidence_reference_ids' => array_values($references),
+            'provenance' => $provenance,
+            'proposal_claim_version_id' => $linkedVersionId,
+            'proposal_editorial_case_id' => $linkedCaseId,
+        ];
+    }
+
+    public function recordAcceptedCandidateProposal(
+        array $actor,
+        string $caseId,
+        string $candidateId,
+        array $proposal,
+        string $idempotencyKey,
+    ): void {
+        $this->requireHuman($actor, 'submit_directory_proposal');
+        $this->requireHuman($actor, 'propose_field_value');
+        $this->required($idempotencyKey, 'idempotency_key');
+
+        DB::transaction(function () use ($actor, $caseId, $candidateId, $proposal, $idempotencyKey): void {
+            $candidate = $this->acceptedCandidateForProposal($caseId, $candidateId, true);
+            $fingerprint = $this->fingerprint([
+                'accepted_candidate_proposal_link', $caseId, $candidateId, $actor['actor_id'],
+                $proposal['claim_version_id'] ?? null, $proposal['editorial_review_case_id'] ?? null,
+            ]);
+            $prior = $this->priorTransition($idempotencyKey, $fingerprint);
+            if ($prior !== null) {
+                return;
+            }
+            if ($candidate['proposal_claim_version_id'] !== null ||
+                ! is_string($proposal['claim_version_id'] ?? null) || ! is_string($proposal['editorial_review_case_id'] ?? null)) {
+                $this->reject('proposal', 'This accepted candidate already has a proposal or the proposal result is incomplete.');
+            }
+
+            DB::table('editorial_review_case_candidates')->where('id', $candidateId)->update([
+                'proposal_claim_version_id' => $proposal['claim_version_id'],
+                'proposal_editorial_case_id' => $proposal['editorial_review_case_id'],
+                'proposal_submitted_by_actor_id' => $actor['actor_id'],
+                'updated_at' => now(),
+            ]);
+            $this->history($actor, $candidate['entity_id'], $proposal['claim_version_id'], $caseId,
+                'accepted_candidate_proposal_submitted', 'candidate_accepted', 'candidate_accepted',
+                'accepted_candidate_proposal', $idempotencyKey, $fingerprint, [
+                    'candidate_id' => $candidateId,
+                    'proposal_claim_version_id' => $proposal['claim_version_id'],
+                    'proposal_editorial_case_id' => $proposal['editorial_review_case_id'],
+                    'candidate_value' => $candidate['candidate_value'],
+                    'candidate_provenance' => $candidate['provenance'],
+                    'evidence_reference_ids' => $candidate['evidence_reference_ids'],
+                ]);
+        });
+    }
+
+    public function disposeCompetingCase(
+        array $actor,
+        string $caseId,
+        string $action,
+        ?string $candidateId,
+        string $reasonCode,
+        string $rationale,
+        string $idempotencyKey,
+    ): string {
+        $this->requireHuman($actor, 'review_directory_proposal');
+        $this->required($idempotencyKey, 'idempotency_key');
+        if (! in_array($action, ['accept_candidate', 'reject_all'], true) || trim($reasonCode) === '' || trim($rationale) === '' ||
+            ($action === 'accept_candidate' && $candidateId === null) || ($action === 'reject_all' && $candidateId !== null)) {
+            $this->reject('disposition', 'A supported competing-candidate disposition, reason and rationale are required.');
+        }
+
+        return DB::transaction(function () use ($actor, $caseId, $action, $candidateId, $reasonCode, $rationale, $idempotencyKey): string {
+            $case = $this->caseFor($caseId);
+            $fingerprint = $this->fingerprint(['competing_disposition', $caseId, $actor['actor_id'], $action, $candidateId, $reasonCode, $rationale]);
+            $prior = $this->priorTransition($idempotencyKey, $fingerprint);
+            if ($prior !== null) {
+                return (string) $prior->new_status;
+            }
+            if (($case->case_type ?? 'claim_proposal') !== 'competing_evidence' || $case->status !== 'in_review' ||
+                $case->reviewer_actor_id !== $actor['actor_id']) {
+                $this->reject('disposition', 'Only the assigned reviewer may dispose an active competing evidence case.');
+            }
+
+            $candidates = DB::table('editorial_review_case_candidates')
+                ->where('editorial_review_case_id', $caseId)->lockForUpdate()->get();
+            if ($candidates->count() < 2 || $candidates->contains(static fn (object $candidate): bool => $candidate->disposition !== 'pending')) {
+                $this->reject('disposition', 'The competing case has already been disposed or is invalid.');
+            }
+            if ($action === 'accept_candidate' && ! $candidates->contains(static fn (object $candidate): bool => $candidate->id === $candidateId)) {
+                $this->reject('candidate', 'The selected candidate must belong to this editorial case.');
+            }
+
+            $selectedCandidate = $action === 'accept_candidate'
+                ? $candidates->firstWhere('id', $candidateId)
+                : null;
+
+            $nextStatus = $action === 'accept_candidate' ? 'candidate_accepted' : 'all_candidates_rejected';
+            foreach ($candidates as $candidate) {
+                $disposition = $action === 'reject_all'
+                    ? 'rejected'
+                    : ($candidate->id === $candidateId ? 'accepted' : 'not_selected');
+                DB::table('editorial_review_case_candidates')->where('id', $candidate->id)->update([
+                    'disposition' => $disposition,
+                    'updated_at' => now(),
+                ]);
+            }
+            DB::table('editorial_review_cases')->where('id', $caseId)->update([
+                'status' => $nextStatus,
+                'updated_at' => now(),
+            ]);
+            $this->history($actor, $case->entity_id, null, $caseId, 'competing_candidates_disposed', 'in_review', $nextStatus,
+                $reasonCode, $idempotencyKey, $fingerprint, [
+                    'action' => $action,
+                    'candidate_id' => $candidateId,
+                    'candidate_value' => $selectedCandidate === null ? null : json_decode((string) $selectedCandidate->candidate_value, true),
+                    'evidence_reference_ids' => $selectedCandidate === null ? [] : (json_decode((string) $selectedCandidate->evidence_reference_ids, true) ?: []),
+                    'rationale' => $rationale,
+                ]);
+
+            return $nextStatus;
+        });
+    }
+
     private function submitWithActor(array $actor, string $entityId, string $claimVersionId, string $idempotencyKey): string
     {
         $this->required($idempotencyKey, 'idempotency_key');
@@ -90,8 +458,11 @@ final class EditorialReviewService
 
                 return;
             }
+            $evidenceActors = ($case->case_type ?? 'claim_proposal') === 'competing_evidence'
+                ? $this->competingEvidenceActors($caseId)
+                : $this->evidenceActors($case->claim_version_id);
             if ($case->status !== 'submitted' || $case->submitted_by_actor_id === $actor['actor_id'] ||
-                in_array($actor['actor_id'], $this->evidenceActors($case->claim_version_id), true)) {
+                in_array($actor['actor_id'], $evidenceActors, true)) {
                 $this->reject('review', 'Review requires a distinct human who did not submit the proposal or its evidence.');
             }
             $now = now();
@@ -118,7 +489,8 @@ final class EditorialReviewService
 
                 return;
             }
-            if ($case->status !== 'in_review' || $case->reviewer_actor_id !== $actor['actor_id']) {
+            if (($case->case_type ?? 'claim_proposal') === 'competing_evidence' ||
+                $case->status !== 'in_review' || $case->reviewer_actor_id !== $actor['actor_id']) {
                 $this->reject('review', 'Only the assigned independent reviewer may complete this review.');
             }
             DB::table('editorial_review_cases')->where('id', $caseId)->update(['status' => $outcome, 'updated_at' => now()]);
@@ -361,11 +733,12 @@ final class EditorialReviewService
         $value = $claim === null ? null : json_decode((string) $claim->value, true);
         if ($claim === null || $claim->entity_type !== 'institution' ||
             $claim->label !== 'Synthetic Institute Alpha' ||
-            $claim->predicate !== 'institution_display_name' ||
-            $claim->field_key !== 'institution_display_name' ||
+            ! in_array($claim->predicate, SyntheticFixtureEvidenceCandidateProcessor::SUPPORTED_FIELDS, true) ||
+            $claim->field_key !== $claim->predicate ||
             (int) $claim->version_number !== 1 ||
             $claim->disposition !== 'proposed' ||
-            $value !== 'Synthetic Institute Alpha') {
+            ! is_string($value) ||
+            SyntheticFixtureEvidenceCandidateProcessor::normalizeValue($claim->field_key, $value) !== $value) {
             $this->reject('proposal', 'The fixed I6 synthetic agent claim envelope is required.');
         }
 
@@ -412,7 +785,7 @@ final class EditorialReviewService
         return $case;
     }
 
-    private function history(array $actor, string $entityId, string $versionId, string $caseId, string $event,
+    private function history(array $actor, string $entityId, ?string $versionId, string $caseId, string $event,
         ?string $from, string $to, string $reason, string $key, string $fingerprint, array $metadata): void
     {
         $now = now();
@@ -454,6 +827,31 @@ final class EditorialReviewService
             $metadata = $event === null ? [] : (json_decode((string) $event->metadata, true) ?: []);
             if (empty($metadata['actor_id']) === false) {
                 $actors[] = (string) $metadata['actor_id'];
+            }
+        }
+
+        return array_values(array_unique($actors));
+    }
+
+    private function competingEvidenceActors(string $caseId): array
+    {
+        $referenceIds = [];
+        foreach (DB::table('editorial_review_case_candidates')->where('editorial_review_case_id', $caseId)->pluck('evidence_reference_ids') as $encodedIds) {
+            $decoded = json_decode((string) $encodedIds, true);
+            if (is_array($decoded)) {
+                $referenceIds = [...$referenceIds, ...$decoded];
+            }
+        }
+        if ($referenceIds === []) {
+            return [];
+        }
+
+        $actors = [];
+        foreach (DB::table('audit_events')->where('target_type', 'evidence_reference')
+            ->where('action', 'evidence_reference_registered')->whereIn('target_id', $referenceIds)->get(['metadata']) as $event) {
+            $metadata = json_decode((string) $event->metadata, true) ?: [];
+            if (is_string($metadata['actor_id'] ?? null)) {
+                $actors[] = $metadata['actor_id'];
             }
         }
 

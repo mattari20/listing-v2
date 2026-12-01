@@ -29,55 +29,68 @@ final class UniversityRepresentativeWorkflowService
         $claim = DB::table('claim_versions')
             ->join('claims', 'claims.id', '=', 'claim_versions.claim_id')
             ->join('directory_entities', 'directory_entities.id', '=', 'claims.subject_entity_id')
+            ->leftJoin('programme_catalogue_entries as programmes', 'programmes.entity_id', '=', 'claims.subject_entity_id')
             ->where('claim_versions.id', $claimVersionId)
-            ->first(['claims.subject_entity_id', 'directory_entities.entity_type', 'claim_versions.value']);
+            ->first([
+                'claims.subject_entity_id',
+                'directory_entities.entity_type',
+                'claims.predicate',
+                'claim_versions.value',
+                'programmes.institution_entity_id as programme_institution_id',
+            ]);
 
         if ($claim === null) {
             return false;
         }
-        if ((string) $claim->subject_entity_id === $institutionId) {
-            return true;
-        }
-        if (! in_array($claim->entity_type, ['campus', 'delivery_site'], true)) {
-            return false;
-        }
 
-        $table = $claim->entity_type === 'campus' ? 'directory_campuses' : 'directory_delivery_sites';
-        $projection = DB::table($table)->where('entity_id', $claim->subject_entity_id)->first(['institution_entity_id']);
-        $value = json_decode((string) $claim->value, true);
-        $parentId = $projection === null
-            ? (is_array($value) ? ($value['institution_entity_id'] ?? null) : null)
-            : (string) $projection->institution_entity_id;
-
-        return $parentId === $institutionId && is_array($value) && ($value['institution_entity_id'] ?? null) === $institutionId;
+        return $this->entityIsWithinInstitutionScope(
+            (string) $claim->subject_entity_id,
+            (string) $claim->entity_type,
+            (string) $claim->predicate,
+            $claim->value,
+            $claim->programme_institution_id === null ? null : (string) $claim->programme_institution_id,
+            $institutionId,
+        );
     }
 
     public function editorialCaseBelongsToInstitution(string $caseId, string $institutionId): bool
     {
+        $caseType = DB::table('editorial_review_cases')->where('id', $caseId)->value('case_type');
+        if ($caseType === 'competing_evidence') {
+            return DB::table('editorial_review_cases as cases')
+                ->join('directory_entities', 'directory_entities.id', '=', 'cases.entity_id')
+                ->where('cases.id', $caseId)
+                ->where('cases.entity_id', $institutionId)
+                ->where('directory_entities.entity_type', 'institution')
+                ->exists();
+        }
+
         $case = DB::table('editorial_review_cases as cases')
             ->join('directory_entities', 'directory_entities.id', '=', 'cases.entity_id')
             ->join('claim_versions', 'claim_versions.id', '=', 'cases.claim_version_id')
+            ->join('claims', 'claims.id', '=', 'claim_versions.claim_id')
+            ->leftJoin('programme_catalogue_entries as programmes', 'programmes.entity_id', '=', 'cases.entity_id')
             ->where('cases.id', $caseId)
-            ->first(['cases.entity_id', 'directory_entities.entity_type', 'claim_versions.value']);
+            ->first([
+                'cases.entity_id',
+                'directory_entities.entity_type',
+                'claims.predicate',
+                'claim_versions.value',
+                'programmes.institution_entity_id as programme_institution_id',
+            ]);
 
         if ($case === null) {
             return false;
         }
-        if ((string) $case->entity_id === $institutionId) {
-            return true;
-        }
-        if (! in_array($case->entity_type, ['campus', 'delivery_site'], true)) {
-            return false;
-        }
 
-        $table = $case->entity_type === 'campus' ? 'directory_campuses' : 'directory_delivery_sites';
-        $projection = DB::table($table)->where('entity_id', $case->entity_id)->first(['institution_entity_id']);
-        $value = json_decode((string) $case->value, true);
-        $parentId = $projection === null
-            ? (is_array($value) ? ($value['institution_entity_id'] ?? null) : null)
-            : (string) $projection->institution_entity_id;
-
-        return $parentId === $institutionId && is_array($value) && ($value['institution_entity_id'] ?? null) === $institutionId;
+        return $this->entityIsWithinInstitutionScope(
+            (string) $case->entity_id,
+            (string) $case->entity_type,
+            (string) $case->predicate,
+            $case->value,
+            $case->programme_institution_id === null ? null : (string) $case->programme_institution_id,
+            $institutionId,
+        );
     }
 
     public function correctReturnedProposal(
@@ -150,5 +163,54 @@ final class UniversityRepresentativeWorkflowService
 
             return $result;
         });
+    }
+
+    private function entityIsWithinInstitutionScope(
+        string $entityId,
+        string $entityType,
+        string $predicate,
+        mixed $encodedValue,
+        ?string $programmeInstitutionId,
+        string $institutionId,
+    ): bool {
+        if ($entityType === 'institution') {
+            return $entityId === $institutionId;
+        }
+
+        $value = is_array($encodedValue) ? $encodedValue : json_decode((string) $encodedValue, true);
+        if (! is_array($value)) {
+            return false;
+        }
+
+        if (in_array($entityType, ['campus', 'delivery_site'], true)) {
+            $table = $entityType === 'campus' ? 'directory_campuses' : 'directory_delivery_sites';
+            $projectionParent = DB::table($table)->where('entity_id', $entityId)->value('institution_entity_id');
+            $parentId = $projectionParent === null
+                ? ($value['institution_entity_id'] ?? null)
+                : (string) $projectionParent;
+
+            return $parentId === $institutionId && ($value['institution_entity_id'] ?? null) === $institutionId;
+        }
+
+        if ($entityType !== 'programme') {
+            return false;
+        }
+
+        if ($predicate === 'programme') {
+            $parentId = $value['institution_entity_id'] ?? null;
+
+            return $parentId === $institutionId &&
+                ($programmeInstitutionId === null || $programmeInstitutionId === $institutionId);
+        }
+
+        if ($programmeInstitutionId !== $institutionId) {
+            return false;
+        }
+
+        if (in_array($predicate, ['programme_offer', 'programme_qualification'], true)) {
+            return ($value['programme_entity_id'] ?? null) === $entityId;
+        }
+
+        return true;
     }
 }

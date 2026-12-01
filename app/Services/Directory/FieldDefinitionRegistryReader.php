@@ -90,6 +90,44 @@ final class FieldDefinitionRegistryReader
     }
 
     /**
+     * List exact active public-eligible versions applicable to a governed scope.
+     *
+     * @return list<array{field_key: string, version_number: int}>
+     */
+    public function applicablePublicVersionsForEntity(string $institutionId, string $entityType): array
+    {
+        $providerCategory = $this->providerCategoryForEntity($institutionId);
+        if ($providerCategory === null) {
+            return [];
+        }
+
+        $query = DB::table('field_definitions as definitions')
+            ->join('field_definition_versions as versions', 'versions.field_definition_id', '=', 'definitions.id')
+            ->where('versions.lifecycle_state', 'active')
+            ->where('versions.scope_key', $entityType)
+            ->where('versions.privacy_class', 'public_eligible')
+            ->where('versions.visibility_class', 'public_eligible');
+
+        if (in_array($entityType, ['campus', 'delivery_site'], true)) {
+            $query->where('definitions.field_key', $entityType);
+        }
+
+        $rows = $query->orderBy('definitions.field_key')
+            ->orderBy('versions.version_number')
+            ->get(['definitions.field_key', 'versions.version_number']);
+
+        $applicable = [];
+        foreach ($rows as $row) {
+            $version = (int) $row->version_number;
+            if ($this->resolveApplicable((string) $row->field_key, $version, $entityType, $providerCategory)['allowed']) {
+                $applicable[] = ['field_key' => (string) $row->field_key, 'version_number' => $version];
+            }
+        }
+
+        return $applicable;
+    }
+
+    /**
      * Resolve a human-governed provider category for an institution or a programme.
      *
      * Programme applicability is contextual only: the programme must have one active,

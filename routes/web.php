@@ -4,7 +4,9 @@ use App\Http\Controllers\AccountSavedItemsController;
 use App\Http\Controllers\AccountSessionController;
 use App\Http\Controllers\AdministrationWorkspaceController;
 use App\Http\Controllers\EditorialCaseWorkspaceController;
+use App\Http\Controllers\FieldDefinitionGovernanceController;
 use App\Http\Controllers\InstitutionCampusWorkflowController;
+use App\Http\Controllers\ProgrammeAdministrationController;
 use App\Http\Controllers\PublicDirectoryController;
 use App\Http\Controllers\UniversityRepresentativeWorkflowController;
 use Illuminate\Support\Facades\Route;
@@ -28,6 +30,10 @@ Route::delete('/account/session', [AccountSessionController::class, 'destroy'])
 Route::get('/workspace', [AdministrationWorkspaceController::class, 'index'])
     ->middleware(['auth', 'throttle:30,1'])
     ->name('workspace.index');
+
+Route::post('/workspace/field-definitions/synthetic-catalog', [FieldDefinitionGovernanceController::class, 'storeSyntheticCatalogDefinition'])
+    ->middleware(['auth', 'throttle:10,1'])
+    ->name('workspace.field-definitions.synthetic-catalog.store');
 
 Route::get('/institutions/{institution}/editorial-cases/{case}', [EditorialCaseWorkspaceController::class, 'show'])
     ->middleware(['auth', 'throttle:30,1'])
@@ -64,12 +70,28 @@ Route::middleware('auth')->prefix('/institutions/{institution}')->group(function
         ->middleware('throttle:30,1')
         ->whereUuid('institution')
         ->name('institutions.editorial-cases.review.complete');
+
+    Route::patch('/editorial-cases/{case}/competing-disposition', [UniversityRepresentativeWorkflowController::class, 'disposeCompetingCase'])
+        ->whereUuid('case')
+        ->middleware('throttle:30,1')
+        ->whereUuid('institution')
+        ->name('institutions.editorial-cases.competing.disposition');
+
+    Route::post('/editorial-cases/{case}/accepted-candidate-proposal', [UniversityRepresentativeWorkflowController::class, 'submitAcceptedCandidateProposal'])
+        ->whereUuid('case')
+        ->middleware('throttle:20,1')
+        ->whereUuid('institution')
+        ->name('institutions.editorial-cases.accepted-candidate-proposal.store');
 });
 
 Route::middleware(['auth', 'throttle:30,1'])->prefix('/institutions/{institution}')->group(function (): void {
     Route::get('/information', [InstitutionCampusWorkflowController::class, 'information'])
         ->whereUuid('institution')
         ->name('institutions.information');
+    Route::post('/synthetic-evidence-proposal', [InstitutionCampusWorkflowController::class, 'submitSyntheticEvidenceProposal'])
+        ->middleware('throttle:10,1')
+        ->whereUuid('institution')
+        ->name('institutions.synthetic-evidence-proposal.store');
     Route::post('/campuses', [InstitutionCampusWorkflowController::class, 'storeCampus'])
         ->middleware('throttle:20,1')
         ->whereUuid('institution')
@@ -78,6 +100,26 @@ Route::middleware(['auth', 'throttle:30,1'])->prefix('/institutions/{institution
         ->middleware('throttle:20,1')
         ->whereUuid('institution')
         ->name('institutions.delivery-sites.store');
+    Route::post('/programmes', [ProgrammeAdministrationController::class, 'storeProgramme'])
+        ->middleware('throttle:20,1')
+        ->whereUuid('institution')
+        ->name('institutions.programmes.store');
+    Route::post('/programmes/{programme}/qualifications', [ProgrammeAdministrationController::class, 'storeQualification'])
+        ->middleware('throttle:20,1')
+        ->whereUuid('programme')
+        ->whereUuid('institution')
+        ->name('institutions.programmes.qualifications.store');
+    Route::post('/programmes/{programme}/offers', [ProgrammeAdministrationController::class, 'storeOffer'])
+        ->middleware('throttle:20,1')
+        ->whereUuid('programme')
+        ->whereUuid('institution')
+        ->name('institutions.programmes.offers.store');
+    Route::post('/programmes/{programme}/offers/{offer}/facts', [ProgrammeAdministrationController::class, 'storeOfferFact'])
+        ->middleware('throttle:20,1')
+        ->whereUuid('programme')
+        ->whereUuid('offer')
+        ->whereUuid('institution')
+        ->name('institutions.programmes.offers.facts.store');
 });
 
 Route::get('/directory/compare', [PublicDirectoryController::class, 'compare'])

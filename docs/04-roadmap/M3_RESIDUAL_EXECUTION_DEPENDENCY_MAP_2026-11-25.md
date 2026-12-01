@@ -1,5 +1,7 @@
 # M3 Residual Execution Dependency Map — 2026-11-25
 
+> **Current authority (2026-11-28):** The Product Owner alone reviews and accepts project work. The reviewer dependencies recorded in this dated map are superseded as mandatory acceptance conditions. They remain historical; substantive risks and evidence gaps remain open for owner assessment.
+
 **Repository:** `mattari20/listing-v2`  
 **Purpose:** Provide a single actionable execution order for M3 residual gates, carrying forward completed repository work and accepted historical evidence without repeating it or promoting unsupported statuses.  
 **Status:** Execution coordination document only; M3 remains OPEN / PARTIALLY COMPLETE.
@@ -16,13 +18,13 @@
 
 | Sequence | Work package | Preconditions | Evidence needed | Current disposition |
 |---|---|---|---|---|
-| A | Legal/privacy/safeguarding assessment | Reviewer availability and review packet | Dated qualified findings, applicability, conditions, remediation and owner disposition | BLOCKED — external qualified review |
-| B | Independent security review | Exact source baseline; independent reviewer | Scope/method, findings, severity, remediation, retest, residual-risk disposition | BLOCKED — external review |
-| C | Accessibility review | Exact source baseline; qualified reviewer | Automated and manual evaluation (keyboard, screen reader, contrast, zoom/reflow), findings, retest | BLOCKED — qualified evaluation |
+| A | Legal/privacy/safeguarding owner review | Existing scope/evidence and identified unknowns | Product Owner review of applicability, facts/assumptions, risk, limitations and disposition; conclusions only where supported | OWNER REVIEW / EVIDENCE DISPOSITION REQUIRED; no external-review dependency |
+| B | Security evidence and risk review | Exact repository/source baseline and available synthetic/local test evidence | Product Owner review of controls, test results, findings, limitations and remediation/retest evidence; hosted evidence remains separate | OWNER REVIEW REQUIRED; hosted/runtime evidence still unverified |
+| C | Accessibility evidence review | Exact source baseline and available accessibility evidence | Product Owner review of static/manual findings and limitations; manual areas remain NOT PERFORMED where stated | OWNER REVIEW; manual testing remains unperformed; no conformance claim |
 | D | Current product administration model | Product Owner decision | Owner + up to two Superadmins; other accounts are end users; future role/staffing mechanisms only if needed | CLOSED for current development agenda; operational roster is not required now |
 | E | Environment/isolation evidence | Exact target identity; explicit bounded authorization; accepted relevant human owners | V2-only resource inventory, access/secret boundary, ingress/egress and separation evidence | BLOCKED; no hosted access in this work |
-| F | Recovery exercise | E prerequisites; approved objectives and disposable synthetic target | Measured RPO/RTO, isolated restore and rollback evidence, independent verification | BLOCKED; no backup/restore executed |
-| G | Candidate pin and validation | A–F applicable gates closed, findings dispositioned | Exact artifact/commit, lock hashes, functional and qualified assessments, evidence index | NOT STARTED |
+| F | Recovery exercise | E prerequisites; approved objectives and disposable synthetic target | Measured RPO/RTO, isolated restore and rollback evidence, method/results/limitations for Product Owner review | BLOCKED; no backup/restore executed |
+| G | Candidate pin and validation | A–F applicable gates closed, findings dispositioned | Exact artifact/commit, lock hashes, functional and applicable technical verification results, evidence index for Product Owner review | NOT STARTED |
 | H | Go/no-go | G and all applicable approvals | Dated decision, risk disposition and explicit release boundaries | BLOCKED |
 | I | Release execution | Separate exact authorization, named operator and rollback authority | Approved execution record | NOT AUTHORIZED |
 | J | Monitored operation | Authorized release and accepted operational owners | Monitoring, support/incident records and stabilization disposition | NOT STARTED |
@@ -31,7 +33,7 @@
 
 1. Maintain synthetic fixtures and CI tests for already implemented behavior where test gaps are identified from source or test evidence.
 2. Keep reviewer handoff packages and finding intake templates usable; avoid duplicating existing packs.
-3. Reconcile findings only when actual reviewer evidence or reproducible synthetic CI evidence is supplied.
+3. Reconcile findings when relevant evidence or reproducible synthetic CI evidence is available; the Product Owner reviews and dispositions it.
 4. Keep environment, recovery, release and production claims strictly evidence-based.
 
 ## 4. Stop conditions
@@ -42,12 +44,12 @@ Stop and do not perform any activity that would require V1 or production access,
 
 - This map is an execution coordination deliverable only.
 - It does not close or promote any substantive gate.
-- M3 remains **OPEN / PARTIALLY COMPLETE** until applicable evidence is received, independently assessed where required, remediated/retested, and accepted.
+- M3 remains **OPEN / PARTIALLY COMPLETE** until applicable evidence is received, reviewed and accepted by the Product Owner, and unresolved technical findings are remediated/retested as required.
 - Existing accepted hosting/resource readiness checks are carried forward; no repeat inspection is requested by this map.
 
 ## 6. Next practical handoff
 
-The next meaningful advancement is to receive qualified reviewer reports for A–C and actual role acceptance for D, while repository-only synthetic test work continues only where a demonstrable gap is identified. After these dependencies are closed, the Product Owner may separately authorize E/F within an exact bounded scope.
+The next existing roadmap item is the unresolved TG-04 scope/charter and entry/exit criteria: define and obtain Product Owner approval before target-dependent work. As that approved scope allows, the Product Owner reviews exact-scope environment authorization and applicable role acceptances using existing redacted evidence. No target action is authorized by this map.
 
 
 ## Product Owner scope amendment — 2026-11-25

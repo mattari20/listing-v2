@@ -125,6 +125,30 @@ final class FieldAwareClaimCorrectionService
                     $this->reject('scope', 'The parent institution identity is not valid.');
                 }
                 $providerCategory = $this->registry->providerCategoryForEntity($parentInstitutionId, true);
+            } elseif ($entity->entity_type === 'programme') {
+                $priorValue = json_decode((string) $prior->value, true);
+                $catalogue = DB::table('programme_catalogue_entries')
+                    ->where('entity_id', $prior->subject_entity_id)
+                    ->lockForUpdate()
+                    ->first(['institution_entity_id']);
+                $parentInstitutionId = $catalogue === null
+                    ? (is_array($priorValue) ? ($priorValue['institution_entity_id'] ?? null) : null)
+                    : (string) $catalogue->institution_entity_id;
+                if (! is_string($parentInstitutionId) || $parentInstitutionId === '' ||
+                    ($prior->predicate === 'programme' &&
+                        (! is_array($priorValue) || ($priorValue['institution_entity_id'] ?? null) !== $parentInstitutionId)) ||
+                    ($catalogue === null && $prior->predicate !== 'programme')) {
+                    $this->reject('scope', 'A programme correction must retain its exact parent institution identity.');
+                }
+                $parent = DB::table('directory_entities')
+                    ->where('id', $parentInstitutionId)
+                    ->where('entity_type', 'institution')
+                    ->lockForUpdate()
+                    ->first(['id']);
+                if ($parent === null) {
+                    $this->reject('scope', 'The programme parent institution identity is not valid.');
+                }
+                $providerCategory = $this->registry->providerCategoryForEntity($parentInstitutionId, true);
             } else {
                 $providerCategory = $this->registry->providerCategoryForEntity($prior->subject_entity_id, true);
             }
@@ -161,6 +185,51 @@ final class FieldAwareClaimCorrectionService
 
             if (in_array($entity->entity_type, ['campus', 'delivery_site'], true) && (is_array($value) === false || ($value['institution_entity_id'] ?? null) !== $parentInstitutionId)) {
                 $this->reject('scope', 'A corrected location must retain its exact parent institution identity.');
+            }
+            if ($entity->entity_type === 'programme' && $prior->predicate === 'programme' &&
+                (is_array($value) === false || ($value['institution_entity_id'] ?? null) !== $parentInstitutionId)) {
+                $this->reject('scope', 'A corrected programme catalogue claim must retain its exact parent institution identity.');
+            }
+            if ($entity->entity_type === 'programme' && in_array($prior->predicate, ['programme_offer', 'programme_qualification'], true) &&
+                (is_array($value) === false || ($value['programme_entity_id'] ?? null) !== (string) $prior->subject_entity_id)) {
+                $this->reject('scope', 'A corrected programme relationship must remain attached to its exact programme identity.');
+            }
+            if ($entity->entity_type === 'programme' && $prior->predicate === 'programme_qualification') {
+                $qualification = is_array($value) && is_string($value['qualification_entity_id'] ?? null)
+                    ? DB::table('directory_entities')->where('id', $value['qualification_entity_id'])->value('entity_type')
+                    : null;
+                $awardingBody = is_array($value) && is_string($value['awarding_body_entity_id'] ?? null)
+                    ? DB::table('directory_entities')->where('id', $value['awarding_body_entity_id'])->value('entity_type')
+                    : null;
+                if ($qualification !== 'qualification' || $awardingBody !== 'awarding_body') {
+                    $this->reject('scope', 'A corrected qualification link requires existing qualification and awarding-body identities.');
+                }
+            }
+            if ($entity->entity_type === 'programme' && $prior->predicate === 'programme_offer') {
+                $locationId = is_array($value) ? ($value['delivery_location_entity_id'] ?? null) : null;
+                $location = is_string($locationId)
+                    ? DB::table('directory_entities')->where('id', $locationId)->first(['id', 'entity_type'])
+                    : null;
+                if ($location === null || ! in_array($location->entity_type, ['campus', 'delivery_site'], true)) {
+                    $this->reject('scope', 'A corrected programme offer requires an explicit campus or delivery-site identity.');
+                }
+                $locationTable = $location->entity_type === 'campus' ? 'directory_campuses' : 'directory_delivery_sites';
+                $locationProjection = DB::table($locationTable.' as locations')
+                    ->join('claim_versions as location_versions', 'location_versions.id', '=', 'locations.claim_version_id')
+                    ->join('claims as location_claims', function ($join) use ($location): void {
+                        $join->on('location_claims.id', '=', 'location_versions.claim_id')
+                            ->on('location_claims.subject_entity_id', '=', 'locations.entity_id')
+                            ->where('location_claims.predicate', '=', $location->entity_type);
+                    })
+                    ->where('locations.entity_id', $locationId)
+                    ->where('locations.institution_entity_id', $parentInstitutionId)
+                    ->where('locations.status', 'active')
+                    ->where('location_versions.value->institution_entity_id', $parentInstitutionId)
+                    ->where('location_versions.disposition', 'accepted')
+                    ->exists();
+                if ($locationProjection === false) {
+                    $this->reject('scope', 'A corrected programme offer must use an active delivery location in the exact parent institution.');
+                }
             }
 
             $validationContext = array_merge($validationContext, [
