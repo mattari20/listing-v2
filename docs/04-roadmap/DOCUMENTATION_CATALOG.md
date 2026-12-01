@@ -1699,3 +1699,8 @@ The dated addendum in `RCV-01_REQUIREMENTS_CAPABILITY_RECONCILIATION_2026-11-17.
 ## M3-11 — LPS-29 Track A qualified-review handoff execution pack — 2026-11-20
 
 - [LPS-29 — GAP-03 Track A Qualified Review Handoff Execution Pack](M3-11_LPS29_GAP03_TRACK_A_QUALIFIED_REVIEW_HANDOFF_EXECUTION_PACK_2026-11-20.md) — final execution-ready cover, ordered evidence manifest, Track A scope/exclusions, reviewer qualification and independence checklist, mandatory questions, report structure and post-report disposition protocol. Repository handoff preparation complete; reviewer not appointed, qualified report not received, Gate 02 remains BLOCKED / NOT ACCEPTED.
+
+
+## M4 — Re-baseline preflight — 2026-12-01
+
+- [M4 Re-baseline and First Product Slice](M4_REBASELINE_AND_FIRST_SLICE_PLAN_2026-12-01.md) — re-baselines historical institution-management overlap and proposes a bounded admissions-facts requirements/data-contract preflight. Planning only; implementation not authorized.
